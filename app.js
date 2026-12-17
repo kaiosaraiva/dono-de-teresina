@@ -2,6 +2,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getDatabase,ref,get,set,update,remove,push,onValue} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import {FIREBASE} from "./dados.js";
+import {VERSAO} from "./versao.js";
 import {tablet} from "./tablet.js";
 import {celular} from "./celular.js";
 import {h,aviso,aplicar} from "./util.js";
@@ -20,6 +21,7 @@ const fb={
   sair:()=>signOut(auth)
 };
 aplicar();
+import "./atualiza.js";
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 
 let parar=[];
@@ -29,7 +31,7 @@ onAuthStateChanged(auth,async user=>{
   if(!user){
     const u=h("input",{placeholder:"Usuário",autocapitalize:"none",required:true}),s=h("input",{type:"password",placeholder:"Senha",required:true});
     raiz.replaceChildren(h("div",{class:"noite"},h("h1",{class:"centro"},"Dono de Teresina"),
-      h("form",{class:"box",onsubmit:e=>{e.preventDefault();signInWithEmailAndPassword(auth,email(u.value),s.value).catch(()=>aviso("Não entrou. Confira usuário, senha e internet."))}},u,s,h("button",{},"Entrar"))));
+      h("form",{class:"box",onsubmit:e=>{e.preventDefault();signInWithEmailAndPassword(auth,email(u.value),s.value).catch(()=>aviso("Não entrou. Confira usuário, senha e internet."))}},u,s,h("button",{},"Entrar")),h("p",{class:"centro"},"Versão "+VERSAO)));
     return;
   }
   try{

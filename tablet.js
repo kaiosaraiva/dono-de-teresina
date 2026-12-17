@@ -1,6 +1,7 @@
 import {CASAS,CARTAS,PINOS} from "./dados.js";
 import * as M from "./motor.js";
 import {arte} from "./arte.js";
+import {VERSAO} from "./versao.js";
 import {h,aviso,prefs,salvarPrefs,bipe} from "./util.js";
 const EFEITOS={receber:"Receber do banco",pagar:"Pagar ao banco",receber_cada:"Receber de cada jogador",pagar_cada:"Pagar a cada jogador",cadeia:"Ir para a Cadeia",rejogar:"Jogar de novo",habeas:"Habeas Corpus",inicio:"Voltar ao Início",par_impar:"Par recebe, ímpar paga"};
 
@@ -57,10 +58,11 @@ export async function tablet(raiz,fb){
     const casas=CASAS.map((c,i)=>{
       const [l,col]=i<=10?[11-i,1]:i<=20?[1,i-9]:i<=30?[i-19,11]:[11,41-i];
       const n=s.props[i]?.casas,aqui=s.ordem.filter(u=>!s.j[u].fora&&visto[u]===i);
-      const lado=i%10===0?"canto":col===1||col===11?"lado":"topo";
-      return h("div",{class:`casa ${lado} ${c.t}`,style:`grid-area:${l}/${col};--c:${c.cor||"#27408b"}`},
-        h("b",{},c.n),h("div",{class:"desenho",html:arte(c,i)}),
-        c.preco?h("small",{},M.fmt(c.preco)):c.v?h("small",{},(c.t==="paga"?"Pague ":"Receba ")+c.v+"k"):null,
+      // como no tabuleiro de papel: cada lado virado para fora, cantos na diagonal
+      const lado=i%10===0?"canto":i<10?"esq":i<20?"cima":i<30?"dir":"baixo";
+      return h("div",{class:`casa ${lado} ${c.t}`,style:`grid-area:${l}/${col};--c:${c.cor||"#27408b"};--g:${lado==="canto"?[45,135,225,315][i/10]:0}deg`},
+        h("div",{class:"giro"},h("b",{},c.n),h("div",{class:"desenho",html:arte(c,i)}),
+          c.preco?h("small",{},M.fmt(c.preco)):c.v?h("small",{},(c.t==="paga"?"Pague ":"Receba ")+c.v+"k"):null),
         n?obra(n):null,
         h("div",{class:"pinos"},aqui.map(u=>h("span",{class:u===uid?"davez":"",title:s.j[u].nome,html:PINOS[s.j[u].pino].s}))));
     });
@@ -92,7 +94,7 @@ export async function tablet(raiz,fb){
     return h("div",{class:"noite capa"},h("h1",{},"Dono de Teresina"),h("div",{class:"botoes"},
       s&&bt("Continuar partida",()=>{tela="mesa";render()}),
       bt(viva?"Nova partida (apaga a atual)":"Nova partida",()=>{if(viva&&!confirm("Apagar a partida atual?"))return;tela="nova";render()}),
-      bt("Jogadores",()=>{tela="jogadores";render()}),bt("Configurações",()=>{tela="config";render()}),bt("Sair",()=>fb.sair(),{class:"sec"})));
+      bt("Jogadores",()=>{tela="jogadores";render()}),bt("Configurações",()=>{tela="config";render()}),bt("Sair",()=>fb.sair(),{class:"sec"})),h("small",{},"Versão "+VERSAO));
   }
   const voltar=()=>bt("← Voltar",()=>{tela="inicio";render()},{class:"sec"});
 

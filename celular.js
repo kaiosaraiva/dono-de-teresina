@@ -2,6 +2,7 @@ import {CASAS,PINOS} from "./dados.js";
 import {fmt,custoResgate,limpo} from "./motor.js";
 import {h,aviso,bipe} from "./util.js";
 import {arte} from "./arte.js";
+import {VERSAO} from "./versao.js";
 
 export function celular(raiz,fb,uid){
   let c=null,pub=null,online=true,saldoAntes=null,pendente=false,aba="inicio";
@@ -49,7 +50,7 @@ export function celular(raiz,fb,uid){
         p.hip?bt("Resgatar",{tipo:"resgatar",i},{disabled:!vez}):bt("Hipotecar",{tipo:"hipotecar",i},{class:"sec"})));
     };
     paginas.cartas.append(Object.keys(props).length?h("div",{class:"baralho"},Object.entries(props).map(carta)):h("div",{class:"box"},"Você ainda não tem propriedades."));
-    paginas.inicio.append(h("div",{class:"box"},h("h3",{},"Extrato"),(c.hist||[]).length?(c.hist||[]).map(x=>h("p",{class:"lanc "+(x.v>0?"mais":"menos")},h("span",{},x.motivo),h("b",{},(x.v>0?"+ ":"− ")+fmt(Math.abs(x.v))))):h("p",{},"Sem movimentação ainda.")),sair);
+    paginas.inicio.append(h("div",{class:"box"},h("h3",{},"Extrato"),(c.hist||[]).length?(c.hist||[]).map(x=>h("p",{class:"lanc "+(x.v>0?"mais":"menos")},h("span",{},x.motivo),h("b",{},(x.v>0?"+ ":"− ")+fmt(Math.abs(x.v))))):h("p",{},"Sem movimentação ainda.")),sair,h("p",{class:"centro"},"Versão "+VERSAO));
 
     const soNaVez=t=>h("div",{class:"box"},t+" só na sua vez.");
     if(vez&&outros.length){
