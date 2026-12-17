@@ -1,0 +1,184 @@
+import {CASAS} from "./dados.js";
+export const INICIAL=1500, SALARIO=200, FIANCA=50;
+export const fmt=k=>"R$ "+(k*1000).toLocaleString("pt-BR");
+export const compravel=i=>CASAS[i].t==="rua"||CASAS[i].t==="emp";
+export const custoResgate=i=>Math.round(CASAS[i].hip*1.2);
+const grupo=i=>CASAS.map((c,j)=>[c,j]).filter(([c])=>c.cor===CASAS[i].cor).map(x=>x[1]);
+const exigir=(ok,msg)=>{if(!ok)throw new Error(msg)};
+
+export function nova(lista){ // [{uid,nome,pino}]
+  const s={ordem:lista.map(j=>j.uid),vez:0,fase:"rolar",duplas:0,extra:false,dados:[0,0],msg:"Boa partida!",j:{},props:{},dividas:[],ofertas:{},monte:[],carta:null,fim:null};
+  for(const j of lista)s.j[j.uid]={nome:j.nome,pino:j.pino,saldo:INICIAL,pos:0,preso:false,tent:0,habeas:0,fora:false,hist:[]};
+  return s;
+}
+export const limpo=o=>Object.fromEntries(Object.entries(o||{}).filter(([,v])=>v));
+// o Firebase apaga listas e objetos vazios: repõe ao carregar
+export function arrumar(s){
+  if(!s)return null;
+  s.props=limpo(s.props);s.dividas??=[];s.ofertas??={};s.monte??=[];s.carta??=null;s.fim??=null;
+  for(const p of Object.values(s.j))p.hist??=[];
+  return s;
+}
+export const atual=s=>s.ordem[s.vez];
+function mover(s,uid,v,motivo){
+  const p=s.j[uid];p.saldo+=v;
+  p.hist=[{v,motivo},...p.hist].slice(0,15);
+}
+// paga na hora se der; senão (ou se pedir confirmação) vira dívida
+function cobrar(s,de,para,v,motivo,confirmar){
+  if(!confirmar&&s.j[de].saldo>=v){mover(s,de,-v,motivo);if(para)mover(s,para,v,motivo)}
+  else s.dividas.push({de,para:para||"",v,motivo});
+}
+function prender(s,uid){const p=s.j[uid];p.pos=10;p.preso=true;p.tent=0;s.extra=false;s.duplas=0;s.msg=p.nome+" foi para a Cadeia."}
+export function aluguel(s,i,soma){
+  const c=CASAS[i],pr=s.props[i];
+  if(!pr||pr.hip)return 0;
+  return c.t==="emp"?c.mult*soma:c.alug[pr.casas||0];
+}
+function avancar(s,uid,n){
+  const p=s.j[uid],novo=p.pos+n;
+  if(novo>=40)mover(s,uid,SALARIO,"Salário");
+  p.pos=novo%40;
+}
+function cair(s,uid,cartas,rnd){
+  const p=s.j[uid],i=p.pos,c=CASAS[i];
+  s.msg=p.nome+" caiu em "+c.n+".";
+  if(compravel(i)){
+    const pr=s.props[i];
+    if(!pr)s.fase="comprar";
+    else if(pr.dono!==uid){
+      const v=aluguel(s,i,s.dados[0]+s.dados[1]);
+      if(v){cobrar(s,uid,pr.dono,v,"Aluguel: "+c.n,true);s.msg+=" Aluguel de "+fmt(v)+"."}
+    }
+  }else if(c.t==="paga")cobrar(s,uid,null,c.v,c.n);
+  else if(c.t==="recebe")mover(s,uid,c.v,c.n);
+  else if(c.t==="prende")prender(s,uid);
+  else if(c.t==="sorte")tirarCarta(s,uid,cartas,rnd);
+}
+function tirarCarta(s,uid,cartas,rnd){
+  const ids=Object.keys(cartas).filter(k=>cartas[k]&&cartas[k].ativa!==false);
+  if(!ids.length)return;
+  s.monte=s.monte.filter(k=>ids.includes(k));
+  if(!s.monte.length)s.monte=[...ids];
+  const id=s.monte.splice(Math.floor(rnd()*s.monte.length),1)[0],c=cartas[id],v=Math.round((c.valor||0)/1000);
+  s.carta={texto:c.texto,tipo:c.tipo,efeito:c.efeito,v};
+  const outros=s.ordem.filter(u=>u!==uid&&!s.j[u].fora),p=s.j[uid];
+  switch(c.efeito){
+    case"receber":mover(s,uid,v,"Carta");break;
+    case"pagar":cobrar(s,uid,null,v,"Carta");break;
+    case"receber_cada":outros.forEach(o=>cobrar(s,o,uid,v,"Carta de "+p.nome));break;
+    case"pagar_cada":outros.forEach(o=>cobrar(s,uid,o,v,"Carta"));break;
+    case"cadeia":prender(s,uid);break;
+    case"rejogar":s.extra=true;break;
+    case"habeas":p.habeas++;break;
+    case"inicio":p.pos=0;mover(s,uid,SALARIO,"Salário");break;
+    case"par_impar":(s.dados[0]+s.dados[1])%2?cobrar(s,uid,null,v,"Carta"):mover(s,uid,v,"Carta");break;
+  }
+}
+export function rolar(s,cartas,rnd=Math.random){
+  exigir(!s.fim&&s.fase==="rolar"&&!s.dividas.length,"Ainda não dá para jogar os dados.");
+  const uid=atual(s),p=s.j[uid],d=()=>1+Math.floor(rnd()*6),a=d(),b=d(),dupla=a===b;
+  s.dados=[a,b];s.carta=null;s.extra=false;s.fase="agir";
+  if(p.preso){
+    if(dupla){p.preso=false;avancar(s,uid,a+b);cair(s,uid,cartas,rnd)}
+    else if(++p.tent>=3){p.preso=false;cobrar(s,uid,null,FIANCA,"Fiança");avancar(s,uid,a+b);cair(s,uid,cartas,rnd)}
+    else s.msg=p.nome+" não tirou dupla (tentativa "+p.tent+" de 3).";
+    return s;
+  }
+  if(dupla&&++s.duplas>=3){prender(s,uid);return s}
+  s.extra=dupla;
+  avancar(s,uid,a+b);cair(s,uid,cartas,rnd);
+  if(p.preso)s.extra=false;
+  return s;
+}
+export function encerrar(s){
+  exigir(!s.fim&&s.fase!=="rolar"&&!s.dividas.length,"Há pagamentos pendentes.");
+  s.carta=null;s.ofertas={};
+  if(s.extra&&!s.j[atual(s)].preso){s.extra=false;s.fase="rolar";return s}
+  s.duplas=0;s.extra=false;s.fase="rolar";
+  do s.vez=(s.vez+1)%s.ordem.length;while(s.j[s.ordem[s.vez]].fora);
+  s.msg="Vez de "+s.j[atual(s)].nome+".";
+  return s;
+}
+export function patrimonio(s,uid){
+  return Object.entries(s.props).filter(([,p])=>p.dono===uid).reduce((t,[i,p])=>t+CASAS[i].preco-(p.hip?CASAS[i].hip:0)+(p.casas||0)*(CASAS[i].casa||0),0);
+}
+function terminar(s,falido){
+  s.fim=s.ordem.filter(u=>!s.j[u].fora&&u!==falido).map(u=>({uid:u,nome:s.j[u].nome,saldo:s.j[u].saldo,bens:patrimonio(s,u),total:s.j[u].saldo+patrimonio(s,u)})).sort((a,b)=>b.total-a.total);
+  s.msg="Fim de jogo! "+(s.fim[0]?s.fim[0].nome+" venceu.":"");s.dividas=[];s.ofertas={};
+}
+export function desistir(s,uid){
+  const p=s.j[uid];if(!p||p.fora||s.fim)return s;
+  const eraVez=atual(s)===uid;
+  p.fora=true;
+  for(const i in s.props)if(s.props[i].dono===uid)delete s.props[i];
+  s.dividas=s.dividas.filter(d=>d.de!==uid).map(d=>d.para===uid?{...d,para:""}:d);
+  s.ofertas={};
+  if(s.ordem.filter(u=>!s.j[u].fora).length<2){terminar(s);return s}
+  if(eraVez){s.fase="agir";s.extra=false;s.duplas=0;s.carta=null;do s.vez=(s.vez+1)%s.ordem.length;while(s.j[s.ordem[s.vez]].fora);s.fase="rolar"}
+  s.msg=p.nome+" saiu da partida.";
+  return s;
+}
+// pedido vindo de um jogador (celular ou botão no tablet)
+export function pedido(s,uid,q){
+  const p=s.j[uid];
+  exigir(p&&!p.fora&&!s.fim,"Você não está na partida.");
+  const vez=atual(s)===uid,devendo=s.dividas.some(d=>d.de===uid);
+  const minha=i=>{exigir(s.props[i]?.dono===uid,"Essa propriedade não é sua.");return s.props[i]};
+  const semCasas=i=>exigir(CASAS[i].t!=="rua"||grupo(i).every(j=>!(s.props[j]?.casas)),"Venda antes as casas desse grupo.");
+  const i=Number(q.i);
+  switch(q.tipo){
+    case"comprar":case"passar":
+      exigir(vez&&s.fase==="comprar","Não há compra agora.");
+      if(q.tipo==="comprar"){
+        exigir(p.saldo>=CASAS[p.pos].preco,"Saldo insuficiente.");
+        mover(s,uid,-CASAS[p.pos].preco,"Compra: "+CASAS[p.pos].n);s.props[p.pos]={dono:uid,casas:0,hip:false};
+      }
+      s.fase="agir";break;
+    case"pagar":{
+      const k=s.dividas.findIndex(d=>d.de===uid);exigir(k>=0,"Nada a pagar.");
+      const d=s.dividas[k];exigir(p.saldo>=d.v,"Saldo insuficiente: venda ou hipoteque.");
+      s.dividas.splice(k,1);cobrar(s,uid,d.para,d.v,d.motivo);break}
+    case"falir":{
+      const d=s.dividas.find(x=>x.de===uid);exigir(d,"Você não tem dívida.");
+      if(d.para)mover(s,d.para,p.saldo,"Falência de "+p.nome);
+      p.saldo=0;terminar(s,uid);s.j[uid].fora=true;break}
+    case"habeas":
+      exigir(vez&&p.preso&&p.habeas>0&&s.fase==="rolar","Não dá para usar agora.");
+      p.habeas--;p.preso=false;s.msg=p.nome+" usou o Habeas Corpus.";break;
+    case"construir":{
+      exigir(vez,"Só na sua vez.");const pr=minha(i),c=CASAS[i];
+      exigir(c.t==="rua"&&grupo(i).every(j=>s.props[j]?.dono===uid&&!s.props[j].hip),"Precisa do grupo completo, sem hipoteca.");
+      exigir((pr.casas||0)<5,"Já tem hotel.");exigir(p.saldo>=c.casa,"Saldo insuficiente.");
+      mover(s,uid,-c.casa,"Construção: "+c.n);pr.casas=(pr.casas||0)+1;break}
+    case"vender":{
+      exigir(vez||devendo,"Só na sua vez.");const pr=minha(i);exigir(pr.casas>0,"Não há casas.");
+      pr.casas--;mover(s,uid,CASAS[i].casa/2,"Venda de construção");break}
+    case"hipotecar":{
+      exigir(vez||devendo,"Só na sua vez.");const pr=minha(i);semCasas(i);exigir(!pr.hip,"Já hipotecada.");
+      pr.hip=true;mover(s,uid,CASAS[i].hip,"Hipoteca: "+CASAS[i].n);break}
+    case"resgatar":{
+      exigir(vez,"Só na sua vez.");const pr=minha(i),v=custoResgate(i);exigir(pr.hip,"Não está hipotecada.");exigir(p.saldo>=v,"Saldo insuficiente.");
+      pr.hip=false;mover(s,uid,-v,"Resgate: "+CASAS[i].n);break}
+    case"transferir":{
+      const v=Math.floor(Number(q.v)),o=s.j[q.para];
+      exigir(vez,"Só na sua vez.");exigir(o&&!o.fora&&q.para!==uid&&v>0&&v<=p.saldo,"Confira o valor e o jogador.");
+      mover(s,uid,-v,"Pix para "+o.nome);mover(s,q.para,v,"Pix de "+p.nome);break}
+    case"propor":{
+      const o=s.j[q.para];exigir(vez,"Só na sua vez.");exigir(o&&!o.fora&&q.para!==uid,"Escolha o outro jogador.");
+      s.ofertas={[q.para]:{de:uid,dou:q.dou||[],quero:q.quero||[],pago:Math.max(0,Math.floor(Number(q.pago)||0)),peco:Math.max(0,Math.floor(Number(q.peco)||0)),hc:q.hc?1:0}};
+      s.msg=p.nome+" fez uma proposta a "+o.nome+".";break}
+    case"responder":{
+      const f=s.ofertas[uid];exigir(f,"Não há proposta.");delete s.ofertas[uid];
+      if(!q.aceito){s.msg=p.nome+" recusou a proposta.";break}
+      const a=s.j[f.de],dou=f.dou||[],quero=f.quero||[];
+      for(const [lista,dono] of [[dou,f.de],[quero,uid]])for(const k of lista){exigir(s.props[k]?.dono===dono,"Proposta inválida: "+CASAS[k].n+" não é de quem deveria.");semCasas(Number(k))}
+      exigir(a.saldo>=f.pago&&p.saldo>=f.peco&&a.habeas>=f.hc,"Sem saldo para essa troca.");
+      dou.forEach(k=>s.props[k].dono=uid);quero.forEach(k=>s.props[k].dono=f.de);
+      if(f.pago){mover(s,f.de,-f.pago,"Negócio com "+p.nome);mover(s,uid,f.pago,"Negócio com "+a.nome)}
+      if(f.peco){mover(s,uid,-f.peco,"Negócio com "+a.nome);mover(s,f.de,f.peco,"Negócio com "+p.nome)}
+      a.habeas-=f.hc;p.habeas+=f.hc;s.msg="Negócio fechado!";break}
+    default:throw new Error("Pedido desconhecido.");
+  }
+  return s;
+}

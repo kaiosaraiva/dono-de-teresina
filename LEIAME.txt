@@ -1,0 +1,10 @@
+DONO DE TERESINA
+
+1. No GitHub, crie o repositório público "dono-de-teresina".
+2. "uploading an existing file": envie TODOS os arquivos desta pasta, soltos (não o zip).
+3. Settings > Pages > Deploy from a branch > main > Save.
+4. Abra https://kaiosaraiva.github.io/dono-de-teresina/
+   No Chrome: menu > Adicionar à tela inicial.
+
+Tablet: entre com "master". Jogadores > criar. Depois Nova partida.
+Celulares: usuário e senha de cada jogador.
