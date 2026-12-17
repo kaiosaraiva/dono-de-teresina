@@ -6,9 +6,11 @@ export const custoResgate=i=>Math.round(CASAS[i].hip*1.2);
 const grupo=i=>CASAS.map((c,j)=>[c,j]).filter(([c])=>c.cor===CASAS[i].cor).map(x=>x[1]);
 const exigir=(ok,msg)=>{if(!ok)throw new Error(msg)};
 
-export function nova(lista){ // [{uid,nome,pino}]
-  const s={ordem:lista.map(j=>j.uid),vez:0,fase:"rolar",duplas:0,extra:false,dados:[0,0],msg:"Boa partida!",j:{},props:{},dividas:[],ofertas:{},monte:[],carta:null,fim:null};
-  for(const j of lista)s.j[j.uid]={nome:j.nome,pino:j.pino,saldo:INICIAL,pos:0,preso:false,tent:0,habeas:0,fora:false,hist:[]};
+export const PADRAO={inicial:INICIAL,salario:SALARIO,fianca:FIANCA};
+export function nova(lista,regras={}){ // [{uid,nome,pino}]
+  const r={...PADRAO,...regras};
+  const s={regras:r,ordem:lista.map(j=>j.uid),vez:0,fase:"rolar",duplas:0,extra:false,dados:[0,0],msg:"Boa partida!",j:{},props:{},dividas:[],ofertas:{},monte:[],carta:null,fim:null};
+  for(const j of lista)s.j[j.uid]={nome:j.nome,pino:j.pino,saldo:r.inicial,pos:0,preso:false,tent:0,habeas:0,fora:false,hist:[]};
   return s;
 }
 export const limpo=o=>Object.fromEntries(Object.entries(o||{}).filter(([,v])=>v));
@@ -24,6 +26,7 @@ function mover(s,uid,v,motivo){
   const p=s.j[uid];p.saldo+=v;
   p.hist=[{v,motivo},...p.hist].slice(0,15);
 }
+const salario=s=>s.regras?.salario??SALARIO;
 // paga na hora se der; senão (ou se pedir confirmação) vira dívida
 function cobrar(s,de,para,v,motivo,confirmar){
   if(!confirmar&&s.j[de].saldo>=v){mover(s,de,-v,motivo);if(para)mover(s,para,v,motivo)}
@@ -37,7 +40,7 @@ export function aluguel(s,i,soma){
 }
 function avancar(s,uid,n){
   const p=s.j[uid],novo=p.pos+n;
-  if(novo>=40)mover(s,uid,SALARIO,"Salário");
+  if(novo>=40)mover(s,uid,salario(s),"Salário");
   p.pos=novo%40;
 }
 function cair(s,uid,cartas,rnd){
@@ -71,7 +74,7 @@ function tirarCarta(s,uid,cartas,rnd){
     case"cadeia":prender(s,uid);break;
     case"rejogar":s.extra=true;break;
     case"habeas":p.habeas++;break;
-    case"inicio":p.pos=0;mover(s,uid,SALARIO,"Salário");break;
+    case"inicio":p.pos=0;mover(s,uid,salario(s),"Salário");break;
     case"par_impar":(s.dados[0]+s.dados[1])%2?cobrar(s,uid,null,v,"Carta"):mover(s,uid,v,"Carta");break;
   }
 }
@@ -81,7 +84,7 @@ export function rolar(s,cartas,rnd=Math.random){
   s.dados=[a,b];s.carta=null;s.extra=false;s.fase="agir";
   if(p.preso){
     if(dupla){p.preso=false;avancar(s,uid,a+b);cair(s,uid,cartas,rnd)}
-    else if(++p.tent>=3){p.preso=false;cobrar(s,uid,null,FIANCA,"Fiança");avancar(s,uid,a+b);cair(s,uid,cartas,rnd)}
+    else if(++p.tent>=3){p.preso=false;cobrar(s,uid,null,s.regras?.fianca??FIANCA,"Fiança");avancar(s,uid,a+b);cair(s,uid,cartas,rnd)}
     else s.msg=p.nome+" não tirou dupla (tentativa "+p.tent+" de 3).";
     return s;
   }

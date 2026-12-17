@@ -1,19 +1,21 @@
 import {CASAS,CARTAS,PINOS} from "./dados.js";
 import * as M from "./motor.js";
 import {arte} from "./arte.js";
+import {cartao} from "./carta.js";
 import {VERSAO} from "./versao.js";
 import {h,aviso,prefs,salvarPrefs,bipe} from "./util.js";
 const EFEITOS={receber:"Receber do banco",pagar:"Pagar ao banco",receber_cada:"Receber de cada jogador",pagar_cada:"Pagar a cada jogador",cadeia:"Ir para a Cadeia",rejogar:"Jogar de novo",habeas:"Habeas Corpus",inicio:"Voltar ao Início",par_impar:"Par recebe, ímpar paga"};
 
 export async function tablet(raiz,fb){
   let s=M.arrumar(await fb.get("banco/partida")),antes=null,players={},cartas={},online=true,tela="inicio",visto={},animando=null,ultimosDados="",ocupado=Promise.resolve(),trava=null;
+  let regras={...M.PADRAO,...await fb.get("banco/config")};
   if(!await fb.get("cartas"))await fb.set("cartas",{...CARTAS});
   cartas=M.limpo(await fb.get("cartas"));
 
   async function salvar(){
     const up={"banco/partida":s};
     if(s){
-      up["publico"]={vez:M.atual(s),msg:s.msg,fim:s.fim,desfazer:s.desfazer||null,jogadores:Object.fromEntries(s.ordem.map(u=>[u,{nome:s.j[u].nome,pino:s.j[u].pino,fora:s.j[u].fora}]))};
+      up["publico"]={vez:M.atual(s),msg:s.msg,fim:s.fim,desfazer:s.desfazer||null,vendidas:Object.keys(s.props),jogadores:Object.fromEntries(s.ordem.map(u=>[u,{nome:s.j[u].nome,pino:s.j[u].pino,fora:s.j[u].fora}]))};
       for(const u of s.ordem){
         const p=s.j[u];
         up["carteiras/"+u]={saldo:p.saldo,hist:p.hist,habeas:p.habeas,preso:p.preso,pos:p.pos,fase:s.fase,
@@ -77,7 +79,7 @@ export async function tablet(raiz,fb){
       for(const d of s.dividas)meio.append(h("p",{},`⏳ ${s.j[d.de].nome} precisa pagar ${M.fmt(d.v)} no celular (${d.motivo}).`));
       if(s.fase==="rolar")meio.append(...[bt("🎲 Jogar os dados",()=>jogar(()=>M.rolar(s,cartas)),{disabled:!!dev}),p.preso&&p.habeas?bt("Usar Habeas Corpus",()=>jogar(()=>M.pedido(s,uid,{tipo:"habeas"}))):null].filter(Boolean));
       else{
-        if(s.fase==="comprar")meio.append(bt("Comprar por "+M.fmt(CASAS[p.pos].preco),()=>jogar(()=>M.pedido(s,uid,{tipo:"comprar"}))),bt("Não comprar",()=>jogar(()=>M.pedido(s,uid,{tipo:"passar"})),{class:"sec"}));
+        if(s.fase==="comprar")meio.append(h("div",{class:"slot"},cartao(p.pos)),bt("Comprar por "+M.fmt(CASAS[p.pos].preco),()=>jogar(()=>M.pedido(s,uid,{tipo:"comprar"}))),bt("Não comprar",()=>jogar(()=>M.pedido(s,uid,{tipo:"passar"})),{class:"sec"}));
         else meio.append(bt(s.extra?"Dupla! Jogar de novo":"Encerrar a vez",()=>jogar(()=>M.encerrar(s)),{disabled:!!dev}));
       }
     }
@@ -106,7 +108,7 @@ export async function tablet(raiz,fb){
       bt("Começar",()=>{const e=linhas.filter(l=>l.c.checked);
         if(e.length<2||e.length>6)return aviso("Escolha de 2 a 6 jogadores.");
         if(new Set(e.map(l=>l.sel.value)).size<e.length)return aviso("Cada jogador precisa de um pino diferente.");
-        s=M.nova(e.map(l=>({uid:l.u,nome:players[l.u].nome,pino:l.sel.value})).sort(()=>Math.random()-.5));antes=null;tela="mesa";visto={};
+        s=M.nova(e.map(l=>({uid:l.u,nome:players[l.u].nome,pino:l.sel.value})).sort(()=>Math.random()-.5),regras);antes=null;tela="mesa";visto={};
         fb.del("pedidos").then(salvar);render()})));
   }
 
@@ -140,17 +142,23 @@ export async function tablet(raiz,fb){
     const p=prefs(),muda=(k,v)=>{p[k]=v;salvarPrefs(p);acender()};
     const sel=(k,ops)=>{const e=h("select",{onchange:ev=>muda(k,isNaN(ev.target.value)?ev.target.value:+ev.target.value)},ops.map(([v,t])=>h("option",{value:v},t)));e.value=p[k];return e};
     const liga=(k,t)=>h("label",{},h("input",{type:"checkbox",checked:p[k],onchange:e=>muda(k,e.target.checked)}),t);
-    const exportar=()=>{const a=h("a",{href:URL.createObjectURL(new Blob([JSON.stringify({players,cartas,partida:s},null,1)],{type:"application/json"})),download:"dono-de-teresina-backup.json"});a.click()};
+    const campos=[["inicial","Dinheiro inicial"],["salario","Salário ao passar pelo Início"],["fianca","Fiança da Cadeia"]].map(([k,t])=>{const e=h("input",{type:"number",min:0,step:1000,inputmode:"numeric",value:regras[k]*1000});return {k,e,el:h("label",{},t+" (R$)",e)}});
+    const salvarRegras=async()=>{const novo={};
+      for(const {k,e} of campos){const v=+e.value;if(e.value===""||v<0||v%1000)return aviso("Use valores de mil em mil. Ex.: 1500000");novo[k]=v/1000}
+      if(!novo.inicial)return aviso("O dinheiro inicial precisa ser maior que zero.");
+      try{await fb.set("banco/config",novo);regras=novo;aviso("Ajustes salvos. Valem a partir da próxima partida.")}catch(e){aviso(e.message)}};
+    const exportar=()=>{const a=h("a",{href:URL.createObjectURL(new Blob([JSON.stringify({players,cartas,regras,partida:s},null,1)],{type:"application/json"})),download:"dono-de-teresina-backup.json"});a.click()};
     const importar=async e=>{try{const d=JSON.parse(await e.target.files[0].text());
       if(!d.cartas||!d.players)throw new Error("Arquivo não é um backup do jogo.");
       if(!confirm("Substituir cartas, nomes e partida pelo backup?"))return;
-      await fb.set("cartas",d.cartas);await fb.set("players",d.players);s=M.arrumar(d.partida)||null;antes=null;await salvar();aviso("Backup restaurado.");render()}catch(err){aviso(err.message)}};
+      await fb.set("cartas",d.cartas);await fb.set("players",d.players);if(d.regras){regras={...M.PADRAO,...d.regras};await fb.set("banco/config",regras)}s=M.arrumar(d.partida)||null;antes=null;await salvar();aviso("Backup restaurado.");render()}catch(err){aviso(err.message)}};
     const editor=(id,c)=>{const tx=h("textarea",{rows:2},c.texto),ti=h("select",{},["sorte","reves","mista"].map(v=>h("option",{value:v},v==="reves"?"Revés":v==="sorte"?"Sorte":"Mista"))),ef=h("select",{},Object.entries(EFEITOS).map(([v,t])=>h("option",{value:v},t))),va=h("input",{type:"number",min:0,value:c.valor||0,step:1000}),on=h("input",{type:"checkbox",checked:c.ativa!==false});
       ti.value=c.tipo;ef.value=c.efeito;
       return h("details",{class:"item"},h("summary",{},(c.ativa===false?"(desligada) ":"")+c.texto),tx,ti,ef,h("label",{},"Valor em R$",va),h("label",{},on,"Ativa"),
         bt("Salvar",()=>{if(!tx.value.trim())return aviso("Escreva o texto.");fb.set("cartas/"+id,{tipo:ti.value,efeito:ef.value,valor:Math.max(0,Math.round((+va.value||0)/1000)*1000),texto:tx.value.trim(),ativa:on.checked}).then(()=>aviso("Carta salva."))}),
         bt("Apagar",()=>confirm("Apagar esta carta?")&&fb.del("cartas/"+id).then(render),{class:"sec"}))};
     return h("div",{class:"cel"},voltar(),
+      h("div",{class:"box"},h("h2",{},"Ajustes da partida"),campos.map(x=>x.el),bt("Salvar ajustes",salvarRegras),h("p",{},"Valem a partir da próxima partida.")),
       h("div",{class:"box"},h("h2",{},"Aparência"),"Tema",sel("tema",[["claro","Claro"],["escuro","Escuro"],["sistema","Do sistema"]]),"Tamanho da letra",sel("letra",[[14,"Pequena"],[16,"Média"],[19,"Grande"],[22,"Enorme"]]),liga("som","Som"),liga("acesa","Manter a tela acesa")),
       h("div",{class:"box"},h("h2",{},"Backup"),bt("Exportar",exportar),h("label",{},"Importar",h("input",{type:"file",accept:".json",onchange:importar}))),
       h("div",{class:"box"},h("h2",{},`Cartas (${Object.keys(cartas).length})`),bt("+ Nova carta",()=>fb.push("cartas",{tipo:"sorte",efeito:"receber",valor:50000,texto:"Nova carta",ativa:true}).then(render)),Object.entries(cartas).map(([i,c])=>editor(i,c))));
@@ -162,6 +170,7 @@ export async function tablet(raiz,fb){
   document.addEventListener("visibilitychange",vis);acender();
 
   render();
+  if(s)salvar().catch(e=>aviso(e.message));
   return [
     ()=>{clearInterval(animando);document.removeEventListener("visibilitychange",vis);trava?.release()},
     fb.ouvir("players",v=>{players=v||{};if(tela==="jogadores"||tela==="nova")render()}),
