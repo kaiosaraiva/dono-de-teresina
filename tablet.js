@@ -1,10 +1,11 @@
 import {CASAS,CARTAS,PINOS} from "./dados.js";
 import * as M from "./motor.js";
+import {arte} from "./arte.js";
 import {h,aviso,prefs,salvarPrefs,bipe} from "./util.js";
 const EFEITOS={receber:"Receber do banco",pagar:"Pagar ao banco",receber_cada:"Receber de cada jogador",pagar_cada:"Pagar a cada jogador",cadeia:"Ir para a Cadeia",rejogar:"Jogar de novo",habeas:"Habeas Corpus",inicio:"Voltar ao Início",par_impar:"Par recebe, ímpar paga"};
 
 export async function tablet(raiz,fb){
-  let s=M.arrumar(await fb.get("banco/partida")),antes=null,players={},cartas={},online=true,tela="inicio",ocupado=Promise.resolve(),trava=null;
+  let s=M.arrumar(await fb.get("banco/partida")),antes=null,players={},cartas={},online=true,tela="inicio",visto={},animando=null,ultimosDados="",ocupado=Promise.resolve(),trava=null;
   if(!await fb.get("cartas"))await fb.set("cartas",{...CARTAS});
   cartas=M.limpo(await fb.get("cartas"));
 
@@ -35,38 +36,60 @@ export async function tablet(raiz,fb){
   const bt=(t,f,at={})=>h("button",{onclick:f,...at},t);
   const obra=n=>h("span",{class:"obra"+(n===5?" hotel":""),title:n===5?"Hotel":n+" casa(s)"},"⌂"+(n===5?"H":n>1?n:""));
 
+  // os pinos andam casa por casa até a posição real
+  function animar(){
+    if(animando)return;
+    animando=setInterval(()=>{
+      let mudou=false;
+      for(const u of s?.ordem||[]){
+        const alvo=s.j[u].pos;
+        if(visto[u]===undefined||visto[u]===alvo)continue;
+        const falta=(alvo-visto[u]+40)%40;
+        visto[u]=falta>12||s.j[u].preso?alvo:(visto[u]+1)%40;mudou=true;
+      }
+      if(!mudou){clearInterval(animando);animando=null}
+      else if(tela==="mesa")render();
+    },220);
+  }
   function mesa(){
     const uid=M.atual(s),p=s.j[uid],dev=s.dividas.length;
+    for(const u of s.ordem){if(visto[u]===undefined)visto[u]=s.j[u].pos;if(visto[u]!==s.j[u].pos)animar()}
     const casas=CASAS.map((c,i)=>{
       const [l,col]=i<=10?[11-i,1]:i<=20?[1,i-9]:i<=30?[i-19,11]:[11,41-i];
-      const n=s.props[i]?.casas;
-      return h("div",{class:"casa",style:`grid-area:${l}/${col}`},c.cor&&h("i",{style:"background:"+c.cor}),h("span",{},c.n),c.preco&&h("small",{},c.preco+"k"),n?obra(n):null,
-        h("div",{class:"pinos"},s.ordem.filter(u=>!s.j[u].fora&&s.j[u].pos===i).map(u=>h("span",{title:s.j[u].nome,html:PINOS[s.j[u].pino].s}))));
+      const n=s.props[i]?.casas,aqui=s.ordem.filter(u=>!s.j[u].fora&&visto[u]===i);
+      const lado=i%10===0?"canto":col===1||col===11?"lado":"topo";
+      return h("div",{class:`casa ${lado} ${c.t}`,style:`grid-area:${l}/${col};--c:${c.cor||"#27408b"}`},
+        h("b",{},c.n),h("div",{class:"desenho",html:arte(c,i)}),
+        c.preco?h("small",{},M.fmt(c.preco)):c.v?h("small",{},(c.t==="paga"?"Pague ":"Receba ")+c.v+"k"):null,
+        n?obra(n):null,
+        h("div",{class:"pinos"},aqui.map(u=>h("span",{class:u===uid?"davez":"",title:s.j[u].nome,html:PINOS[s.j[u].pino].s}))));
     });
+    const rolou=s.dados.join()+s.msg,novo=rolou!==ultimosDados;ultimosDados=rolou;
     const meio=h("div",{class:"meio"});
     if(s.fim){
       meio.append(h("h1",{},"Fim de jogo"),...s.fim.map((r,i)=>h("h3",{},`${i+1}º ${r.nome}: ${M.fmt(r.total)} (saldo ${M.fmt(r.saldo)} + bens ${M.fmt(r.bens)})`)),bt("Encerrar partida",()=>{s=null;antes=null;tela="inicio";salvar();render()}));
     }else{
       meio.append(h("h2",{},h("span",{html:PINOS[p.pino].s})," Vez de "+p.nome+(p.preso?" (na Cadeia)":"")),
-        h("div",{},s.dados.map(d=>h("span",{class:"dado"},d||"?"))),h("p",{},s.msg));
+        h("div",{},s.dados.map(d=>h("span",{class:"dado"+(novo&&d?" gira":"")},d?"⚀⚁⚂⚃⚄⚅"[d-1]:"?"))),h("p",{},s.msg));
       if(s.carta)meio.append(h("div",{class:"carta "+s.carta.tipo},h("b",{},s.carta.tipo==="reves"?"REVÉS":s.carta.tipo==="sorte"?"SORTE":"SORTE OU REVÉS"),h("p",{},s.carta.texto),s.carta.v?h("b",{},M.fmt(s.carta.v)):null));
       for(const d of s.dividas)meio.append(h("p",{},`⏳ ${s.j[d.de].nome} precisa pagar ${M.fmt(d.v)} no celular (${d.motivo}).`));
-      if(s.fase==="rolar")meio.append(bt("🎲 Jogar os dados",()=>jogar(()=>M.rolar(s,cartas)),{disabled:!!dev}),p.preso&&p.habeas?bt("Usar Habeas Corpus",()=>jogar(()=>M.pedido(s,uid,{tipo:"habeas"}))):null);
+      if(s.fase==="rolar")meio.append(...[bt("🎲 Jogar os dados",()=>jogar(()=>M.rolar(s,cartas)),{disabled:!!dev}),p.preso&&p.habeas?bt("Usar Habeas Corpus",()=>jogar(()=>M.pedido(s,uid,{tipo:"habeas"}))):null].filter(Boolean));
       else{
         if(s.fase==="comprar")meio.append(bt("Comprar por "+M.fmt(CASAS[p.pos].preco),()=>jogar(()=>M.pedido(s,uid,{tipo:"comprar"}))),bt("Não comprar",()=>jogar(()=>M.pedido(s,uid,{tipo:"passar"})),{class:"sec"}));
         else meio.append(bt(s.extra?"Dupla! Jogar de novo":"Encerrar a vez",()=>jogar(()=>M.encerrar(s)),{disabled:!!dev}));
       }
     }
-    return h("div",{},
-      h("div",{class:"barra"},bt("Menu",()=>{tela="inicio";render()},{class:"sec"}),
+    const lista=h("div",{class:"placar"},s.ordem.map(u=>h("div",{class:(u===uid?"davez ":"")+(s.j[u].fora?"fora":"")},h("span",{html:PINOS[s.j[u].pino].s}),s.j[u].nome)));
+    return h("div",{class:"jogo"},
+      h("div",{class:"mesa"},casas,h("div",{class:"centro-mesa"},h("h1",{},"Dono de Teresina"))),
+      h("div",{class:"painel"},h("div",{class:"barra"},bt("Menu",()=>{tela="inicio";render()},{class:"sec"}),
         bt(s.desfazer?"Aguardando confirmação…":"Desfazer",()=>{if(!antes)return aviso("Nada para desfazer.");s.desfazer=true;salvar();render()},{class:"sec"}),
-        h("select",{style:"width:auto",onchange:e=>{const u=e.target.value;if(u&&confirm(s.j[u].nome+" vai desistir? As propriedades voltam para o banco."))sairDaPartida(u);else e.target.value=""}},h("option",{value:""},"Alguém desistiu?"),s.ordem.filter(u=>!s.j[u].fora).map(u=>h("option",{value:u},s.j[u].nome)))),
-      h("div",{class:"mesa"},casas,meio));
+        h("select",{style:"width:auto",onchange:e=>{const u=e.target.value;if(u&&confirm(s.j[u].nome+" vai desistir? As propriedades voltam para o banco."))sairDaPartida(u);else e.target.value=""}},h("option",{value:""},"Alguém desistiu?"),s.ordem.filter(u=>!s.j[u].fora).map(u=>h("option",{value:u},s.j[u].nome)))),meio,lista));
   }
 
   function inicio(){
     const viva=s&&!s.fim;
-    return h("div",{class:"noite"},h("h1",{class:"centro"},"Dono de Teresina"),h("div",{class:"box centro"},
+    return h("div",{class:"noite capa"},h("h1",{},"Dono de Teresina"),h("div",{class:"botoes"},
       s&&bt("Continuar partida",()=>{tela="mesa";render()}),
       bt(viva?"Nova partida (apaga a atual)":"Nova partida",()=>{if(viva&&!confirm("Apagar a partida atual?"))return;tela="nova";render()}),
       bt("Jogadores",()=>{tela="jogadores";render()}),bt("Configurações",()=>{tela="config";render()}),bt("Sair",()=>fb.sair(),{class:"sec"})));
@@ -81,7 +104,7 @@ export async function tablet(raiz,fb){
       bt("Começar",()=>{const e=linhas.filter(l=>l.c.checked);
         if(e.length<2||e.length>6)return aviso("Escolha de 2 a 6 jogadores.");
         if(new Set(e.map(l=>l.sel.value)).size<e.length)return aviso("Cada jogador precisa de um pino diferente.");
-        s=M.nova(e.map(l=>({uid:l.u,nome:players[l.u].nome,pino:l.sel.value})).sort(()=>Math.random()-.5));antes=null;tela="mesa";
+        s=M.nova(e.map(l=>({uid:l.u,nome:players[l.u].nome,pino:l.sel.value})).sort(()=>Math.random()-.5));antes=null;tela="mesa";visto={};
         fb.del("pedidos").then(salvar);render()})));
   }
 
@@ -138,7 +161,7 @@ export async function tablet(raiz,fb){
 
   render();
   return [
-    ()=>{document.removeEventListener("visibilitychange",vis);trava?.release()},
+    ()=>{clearInterval(animando);document.removeEventListener("visibilitychange",vis);trava?.release()},
     fb.ouvir("players",v=>{players=v||{};if(tela==="jogadores"||tela==="nova")render()}),
     fb.ouvir("cartas",v=>{cartas=M.limpo(v)}),
     fb.ouvir(".info/connected",v=>{if(online!==!!v){online=!!v;if(!v)setTimeout(()=>!online&&aviso("Sem internet: jogo pausado."),3000)}}),
