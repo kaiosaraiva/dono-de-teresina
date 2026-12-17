@@ -30,7 +30,7 @@ onAuthStateChanged(auth,async user=>{
   const raiz=document.getElementById("app");
   if(!user){
     const u=h("input",{placeholder:"Usuário",autocapitalize:"none",required:true}),s=h("input",{type:"password",placeholder:"Senha",required:true});
-    raiz.replaceChildren(h("div",{class:"noite"},h("h1",{class:"centro"},"Dono de Teresina"),
+    raiz.replaceChildren(h("div",{class:"noite"},h("img",{class:"logo entrada",src:"logo.svg",alt:"Dono de Teresina"}),
       h("form",{class:"box",onsubmit:e=>{e.preventDefault();signInWithEmailAndPassword(auth,email(u.value),s.value).catch(()=>aviso("Não entrou. Confira usuário, senha e internet."))}},u,s,h("button",{},"Entrar")),h("p",{class:"centro"},"Versão "+VERSAO)));
     return;
   }

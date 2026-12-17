@@ -8,7 +8,7 @@ import {h,aviso,prefs,salvarPrefs,bipe} from "./util.js";
 const EFEITOS={receber:"Receber do banco",pagar:"Pagar ao banco",receber_cada:"Receber de cada jogador",pagar_cada:"Pagar a cada jogador",cadeia:"Ir para a Cadeia",rejogar:"Jogar de novo",habeas:"Habeas Corpus",inicio:"Voltar ao Início",par_impar:"Par recebe, ímpar paga"};
 
 export async function tablet(raiz,fb){
-  let s=M.arrumar(await fb.get("banco/partida")),antes=null,players={},cartas={},online=true,tela="inicio",visto={},animando=null,ultimosDados="",ocupado=Promise.resolve(),trava=null,zoomAtual="",vezZoom=null,liberaZoom=0,esperaZoom;
+  let s=M.arrumar(await fb.get("banco/partida")),antes=null,players={},cartas={},online=true,tela="inicio",visto={},animando=null,ultimosDados="",ocupado=Promise.resolve(),trava=null,zoomAtual="",vezZoom=null,nVez=0,liberaZoom=0,esperaZoom;
   iniciarAnuncios(s?.anuncio);
   let regras={...M.PADRAO,...await fb.get("banco/config")};
   if(!await fb.get("cartas"))await fb.set("cartas",{...CARTAS});
@@ -88,7 +88,7 @@ export async function tablet(raiz,fb){
     }
     const lista=h("div",{class:"placar"},s.ordem.map(u=>h("div",{class:(u===uid?"davez ":"")+(s.j[u].fora?"fora":"")},h("span",{html:pino(s.j[u].pino,s.j[u].nome)}),s.j[u].nome)));
     return h("div",{class:"jogo"},
-      h("div",{class:"janela"},h("div",{class:"mesa",style:"transform:"+zoomAtual},casas,h("div",{class:"centro-mesa"},h("h1",{},"Dono de Teresina")))),
+      h("div",{class:"janela"},h("div",{class:"mesa",style:"transform:"+zoomAtual},casas,h("div",{class:"centro-mesa"},h("img",{class:"logo",src:"logo.svg",alt:"Dono de Teresina"})))),
       h("div",{class:"painel"},h("div",{class:"barra"},bt("Menu",()=>{tela="inicio";render()},{class:"sec"}),
         bt(s.desfazer?"Aguardando confirmação…":"Desfazer",()=>{if(!antes)return aviso("Nada para desfazer.");s.desfazer=true;salvar();render()},{class:"sec"}),
         h("select",{style:"width:auto",onchange:e=>{const u=e.target.value;if(u&&confirm(s.j[u].nome+" vai desistir? As propriedades voltam para o banco."))sairDaPartida(u);else e.target.value=""}},h("option",{value:""},"Alguém desistiu?"),s.ordem.filter(u=>!s.j[u].fora).map(u=>h("option",{value:u},s.j[u].nome)))),meio,lista));
@@ -96,7 +96,7 @@ export async function tablet(raiz,fb){
 
   function inicio(){
     const viva=s&&!s.fim;
-    return h("div",{class:"noite capa"},h("h1",{},"Dono de Teresina"),h("div",{class:"botoes"},
+    return h("div",{class:"noite capa"},h("img",{class:"logo",src:"logo.svg",alt:"Dono de Teresina"}),h("div",{class:"botoes"},
       s&&bt("Continuar partida",()=>{tela="mesa";render()}),
       bt(viva?"Nova partida (apaga a atual)":"Nova partida",()=>{if(viva&&!confirm("Apagar a partida atual?"))return;tela="nova";render()}),
       bt("Jogadores",()=>{tela="jogadores";render()}),bt("Configurações",()=>{tela="config";render()}),bt("Sair",()=>fb.sair(),{class:"sec"})),h("small",{},"Versão "+VERSAO));
@@ -162,7 +162,7 @@ export async function tablet(raiz,fb){
         bt("Apagar",()=>confirm("Apagar esta carta?")&&fb.del("cartas/"+id).then(render),{class:"sec"}))};
     return h("div",{class:"cel"},voltar(),
       h("div",{class:"box"},h("h2",{},"Ajustes da partida"),campos.map(x=>x.el),bt("Salvar ajustes",salvarRegras),h("p",{},"Valem a partir da próxima partida.")),
-      h("div",{class:"box"},h("h2",{},"Aparência"),"Tema",sel("tema",[["claro","Claro"],["escuro","Escuro"],["sistema","Do sistema"]]),"Tamanho da letra",sel("letra",[[14,"Pequena"],[16,"Média"],[19,"Grande"],[22,"Enorme"]]),liga("som","Som"),liga("acesa","Manter a tela acesa"),liga("zoom","Aproximar o tabuleiro na vez do jogador")),
+      h("div",{class:"box"},h("h2",{},"Aparência"),"Tema",sel("tema",[["claro","Claro"],["escuro","Escuro"],["sistema","Do sistema"]]),"Tamanho da letra",sel("letra",[[14,"Pequena"],[16,"Média"],[19,"Grande"],[22,"Enorme"]]),liga("som","Som"),liga("acesa","Manter a tela acesa"),liga("zoom","Aproximar o tabuleiro na vez do jogador"),"Tempo do tabuleiro inteiro entre as vezes",sel("pausa",[[3,"3 segundos"],[6,"6 segundos"],[10,"10 segundos"],[15,"15 segundos"]])),
       h("div",{class:"box"},h("h2",{},"Backup"),bt("Exportar",exportar),h("label",{},"Importar",h("input",{type:"file",accept:".json",onchange:importar}))),
       h("div",{class:"box"},h("h2",{},`Cartas (${Object.keys(cartas).length})`),bt("+ Nova carta",()=>fb.push("cartas",{tipo:"sorte",efeito:"receber",valor:50000,texto:"Nova carta",ativa:true}).then(render)),Object.entries(cartas).map(([i,c])=>editor(i,c))));
   }
@@ -172,9 +172,11 @@ export async function tablet(raiz,fb){
     if(!prefs().zoom||!s||s.fim)return "translate(0%,0%) scale(1)";
     const uid=M.atual(s);
     if(uid!==vezZoom){ // mudou a vez: mostra o tabuleiro inteiro um instante
-      liberaZoom=vezZoom===null?0:Date.now()+2500;vezZoom=uid;
-      clearTimeout(esperaZoom);esperaZoom=setTimeout(()=>tela==="mesa"&&aproximar(),2600);
+      const pausa=(+prefs().pausa||6)*1000;
+      liberaZoom=vezZoom===null?0:Date.now()+pausa;vezZoom=uid;nVez=s.n;
+      clearTimeout(esperaZoom);esperaZoom=setTimeout(()=>tela==="mesa"&&aproximar(),pausa+100);
     }
+    if(s.n!==nVez)liberaZoom=0; // já jogou os dados: aproxima logo
     if(Date.now()<liberaZoom)return "translate(0%,0%) scale(1)";
     const i=visto[uid]??s.j[uid].pos,[l,col]=i<=10?[11-i,1]:i<=20?[1,i-9]:i<=30?[i-19,11]:[11,41-i];
     const meio=k=>(k===1?.75:k===11?11.25:k)/12,z=2.4,move=c=>Math.min(0,Math.max(1-z,.5-c*z))*100;
