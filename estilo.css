@@ -38,9 +38,9 @@ h1{color:var(--ouro);margin:.3rem 0}h2,h3{margin:.3rem 0}
 .pinos .davez{border-color:#e11d48;animation:pula .7s infinite alternate}
 .pinos .pino{width:calc(var(--l,90vmin)/32);height:calc(var(--l,90vmin)/32)}
 @keyframes pula{to{transform:translateY(-4px) scale(1.1)}}
-.casa.esq .obra.obra{left:auto;right:2.8em;top:1px}.casa.cima .obra.obra{top:auto;bottom:2.8em}.casa.dir .obra.obra{left:2.8em;right:auto;top:1px}
-.obra{position:absolute;top:2.8em;right:1px;font-size:1.5em;background:#1f7a3a;color:#fff;border-radius:3px;padding:0 3px;font-weight:800}
-.obra.hotel{background:#b3261e}
+.obra{position:absolute;width:calc(var(--l,90vmin)/24);height:calc(var(--l,90vmin)/24);top:2.6em;right:1px;line-height:0;filter:drop-shadow(0 2px 2px #0008);z-index:1}
+.obra svg{width:100%;height:100%}
+.casa.esq .obra{top:1px;right:2.4em}.casa.cima .obra{top:auto;bottom:2.6em}.casa.dir .obra{top:1px;right:auto;left:2.4em}
 .centro-mesa{grid-area:2/2/11/11;background:#c2487a url(metalica.svg) center bottom/cover;border-radius:6px;display:flex;justify-content:center;align-items:flex-start}
 .centro-mesa h1{margin-top:7%;font-size:calc(var(--l,90vmin)/17);color:#fff;text-shadow:0 3px 10px #0009}
 .meio{background:#171f4d;border-radius:12px;padding:10px;display:flex;flex-direction:column;align-items:center;text-align:center}
@@ -88,3 +88,26 @@ label{display:block}
 .linha-ativo{display:flex;justify-content:space-between;gap:8px;width:100%;margin:.25rem 0;padding:.8rem;background:var(--card);color:var(--txt);border-left:8px solid var(--c);text-align:left}
 .slot{margin:.4rem auto;width:100%}.meio .carta3d{max-width:260px;flex:none;text-align:center}.meio .face{min-height:330px;color:#141833}.meio .face header,.meio .verso{color:#fff}
 .meio .carta3d p{font-size:.9rem}
+.pinos span{background:none;border:0;padding:0;box-shadow:0 2px 5px #000a}
+.pinos .pino{width:calc(var(--l,90vmin)/24);height:calc(var(--l,90vmin)/24)}
+.pinos .davez{box-shadow:0 0 0 3px #ffc857,0 3px 8px #000c}
+.casa .pinos{z-index:2}
+.janela{flex:none;overflow:hidden;border-radius:8px;align-self:flex-start}
+.janela .mesa{transform-origin:0 0;transition:transform .8s ease}
+.janela .mesa{--l:calc(100dvh - 12px)}
+@media(orientation:portrait){.janela{align-self:center}.janela .mesa{--l:calc(100vw - 12px)}}
+.escolha{display:flex;align-items:center;gap:8px}.escolha .pino{width:40px;height:40px}
+.sobre{position:fixed;inset:0;z-index:20;background:#000c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;perspective:1200px;cursor:pointer;color:#fff}
+.cartasr{display:grid;width:min(78vw,340px);height:min(70vh,470px);transform-style:preserve-3d;transition:transform .7s}
+.cartasr.virada{transform:rotateY(180deg)}
+.lado-sr{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:8px solid #fff;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;text-align:center;padding:1rem;box-shadow:0 12px 40px #000}
+.costas{background:repeating-linear-gradient(45deg,#1d4ed8 0 18px,#1b44c0 18px 36px);font-size:2rem}
+.costas span{font-size:6rem;font-weight:900;background:#ffd23f;color:#1d4ed8;border-radius:50%;width:8rem;height:8rem;line-height:8rem}
+.aberta{transform:rotateY(180deg);background:#6d28d9;font-size:1.3rem}
+.aberta.sorte{background:linear-gradient(#2563eb,#1e3a8a)}.aberta.reves{background:linear-gradient(#e11d48,#7f1d1d)}
+.aberta>b{font-size:2rem}.aberta>span{font-size:4rem}.aberta .valor{color:#ffd23f}
+.anuncio{position:fixed;z-index:30;left:50%;top:38%;transform:translate(-50%,-50%);width:min(560px,90vw);pointer-events:none;background:#fff;color:#141833;border:5px solid #ffc857;border-radius:18px;padding:.6rem 1rem;text-align:center;font-weight:800;font-size:1.5rem;box-shadow:0 10px 36px #000a;animation:surge .35s}
+.anuncio p{margin:.5rem 0}.anuncio.vez{font-size:2.4rem}
+@keyframes surge{from{transform:translate(-50%,-50%) scale(.3);opacity:0}}
+.grande{font-size:1.3rem;padding:1.1rem}
+.anuncio.vez{z-index:15}body:has(.sobre) .anuncio:not(.vez){top:9%}

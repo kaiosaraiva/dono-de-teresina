@@ -1,6 +1,6 @@
 import {VERSAO} from "./versao.js";
 import {h} from "./util.js";
-const ARQUIVOS=["./","index.html","estilo.css","app.js","util.js","dados.js","motor.js","arte.js","carta.js","tablet.js","celular.js","versao.js","atualiza.js","manifest.json","sw.js","fundo.svg","metalica.svg"];
+const ARQUIVOS=["./","index.html","estilo.css","app.js","util.js","dados.js","motor.js","arte.js","carta.js","efeitos.js","tablet.js","celular.js","versao.js","atualiza.js","manifest.json","sw.js","fundo.svg","metalica.svg"];
 async function aplicarAtualizacao(e){
   e.target.disabled=true;e.target.textContent="Atualizando…";
   try{

@@ -37,14 +37,11 @@ R("Ponte da Amizade","#c9a20d",280,[22,110,330,800,975,1150],150,130),
 E("Ambev",150,40,75),
 R("Av. Maranhão","#c9a20d",260,[22,110,330,800,975,1150],150,130),S,
 R("Pr. da Bandeira","#c9a20d",260,[26,130,360,850,1025,1200],150,140)];
-const svg=c=>`<svg viewBox="0 0 40 40" class="pino">${c}</svg>`;
-export const PINOS={
-caju:{n:"Caju",s:svg('<path d="M10 14q10-8 20 0q4 18-10 22Q6 32 10 14z" fill="#f4a11d"/><path d="M14 12q0-9 8-9q8 2 3 7q-5-2-11 2z" fill="#8a5a2b"/>')},
-cajuina:{n:"Cajuína",s:svg('<path d="M16 3h8v9l4 6v19H12V18l4-6z" fill="#f2c14e" stroke="#fff"/><rect x="12" y="23" width="16" height="8" fill="#b5482a"/>')},
-carnauba:{n:"Carnaúba",s:svg('<rect x="18" y="16" width="4" height="22" fill="#9b6b3f"/><g stroke="#3fbf6a" stroke-width="3" fill="none"><path d="M20 17L4 14M20 17L8 5M20 17V2M20 17L32 5M20 17L36 14M20 17L7 24M20 17L33 24"/></g>')},
-sol:{n:"Sol de óculos",s:svg('<circle cx="20" cy="20" r="16" fill="#ffd23f"/><path d="M7 15h11v7H9zM22 15h11l-2 7h-9zM17 17h6v2h-6z" fill="#111"/><path d="M13 28q7 6 14 0" stroke="#111" stroke-width="2" fill="none"/>')},
-chapeu:{n:"Chapéu de couro",s:svg('<path d="M2 25q18-24 36 0q-18 14-36 0z" fill="#8b4a22"/><path d="M11 22q9-18 18 0z" fill="#a9622f"/><path d="M11 23h18" stroke="#ffd23f" stroke-width="2" stroke-dasharray="2 2"/>')},
-cuscuz:{n:"Cuscuz",s:svg('<path d="M8 29q1-23 12-23t12 23z" fill="#ffd54a"/><ellipse cx="20" cy="31" rx="18" ry="6" fill="#e8eef5"/><path d="M15 14h1M23 18h1M18 23h1M26 25h1M13 24h1" stroke="#c8961c" stroke-width="2"/>')}};
+export const PINOS={preto:{n:"Preto",c:"#111111"},vermelho:{n:"Vermelho",c:"#e11d1d"},azul:{n:"Azul",c:"#1d4ed8"},rosa:{n:"Rosa",c:"#ec4899"},verde:{n:"Verde",c:"#16a34a"},laranja:{n:"Laranja",c:"#f97316"}};
+export function pino(cor,nome){
+  const letra=(String(nome||"").match(/[\p{L}\p{N}]/u)||[""])[0].toUpperCase();
+  return `<svg viewBox="0 0 40 40" class="pino"><circle cx="20" cy="20" r="19" fill="#111"/><circle cx="20" cy="20" r="17.5" fill="#fff"/><circle cx="20" cy="20" r="14.5" fill="${PINOS[cor]?.c||"#111111"}"/><text x="20" y="27" text-anchor="middle" font-size="20" font-weight="900" font-family="sans-serif" fill="#fff">${letra}</text></svg>`;
+}
 export const CARTAS=[
 ["reves","cadeia",0,"A viatura passou e levou você. Direto para a Cadeia."],
 ["sorte","rejogar",0,"Embalou! Jogue os dados de novo e avance."],

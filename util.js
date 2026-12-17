@@ -10,10 +10,11 @@ export function h(tag,at={},...filhos){
 }
 let t;
 export function aviso(m){const a=document.getElementById("aviso");a.textContent=m;clearTimeout(t);if(m)t=setTimeout(()=>a.textContent="",5000)}
-export function prefs(){try{return {tema:"escuro",letra:16,som:true,acesa:true,...JSON.parse(localStorage.getItem("prefs"))}}catch{return {tema:"escuro",letra:16,som:true,acesa:true}}}
+export function prefs(){try{return {tema:"escuro",letra:16,som:true,acesa:true,zoom:true,...JSON.parse(localStorage.getItem("prefs"))}}catch{return {tema:"escuro",letra:16,som:true,acesa:true,zoom:true}}}
 export function salvarPrefs(p){try{localStorage.setItem("prefs",JSON.stringify(p))}catch{}aplicar(p)}
 export function aplicar(p=prefs()){document.documentElement.dataset.tema=p.tema;document.documentElement.style.setProperty("--f",p.letra+"px")}
 let ac;
+addEventListener("pointerdown",()=>{try{ac??=new AudioContext();ac.resume()}catch{}});
 export function bipe(){
   if(!prefs().som)return;
   try{ac??=new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);g.gain.value=.08;o.frequency.value=660;o.start();o.stop(ac.currentTime+.12)}catch{}

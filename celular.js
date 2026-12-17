@@ -1,11 +1,14 @@
-import {CASAS,PINOS} from "./dados.js";
+import {CASAS,pino} from "./dados.js";
+import {cartaNaTela,suaVez,limparTela} from "./efeitos.js";
 import {fmt,custoResgate,limpo} from "./motor.js";
-import {h,aviso,bipe} from "./util.js";
+import {h,aviso,bipe,prefs} from "./util.js";
 import {cartao} from "./carta.js";
 import {VERSAO} from "./versao.js";
 
 export function celular(raiz,fb,uid){
-  let c=null,pub=null,online=true,saldoAntes=null,pendente=false,aba="inicio",lado="livres",vendo=null;
+  let c=null,pub=null,online=true,saldoAntes=null,pendente=false,aba="inicio",lado="livres",vendo=null,vezAntes=null,enviado=0,trava=null;
+  const acender=async()=>{try{if(prefs().acesa&&document.visibilityState==="visible"&&(!trava||trava.released))trava=await navigator.wakeLock.request("screen")}catch{}};
+  document.addEventListener("visibilitychange",acender);acender();
   const enviar=q=>{if(!online)return aviso("Sem internet.");fb.push("pedidos/"+uid,q).catch(e=>aviso(e.message))};
   const bt=(t,q,at={})=>h("button",{onclick:()=>enviar(q),...at},t);
   const nomeRua=i=>CASAS[i].n;
@@ -18,9 +21,17 @@ export function celular(raiz,fb,uid){
     const eu=pub.jogadores?.[uid],vez=pub.vez===uid&&!pub.fim,outros=Object.entries(pub.jogadores||{}).filter(([u,j])=>u!==uid&&!j.fora);
     const props=limpo(c.props),div=c.dividas?.[0],of=c.oferta;
     const el=h("div",{class:"cel"},
-      h("div",{class:"box centro"},h("span",{html:eu?PINOS[eu.pino].s:""}),h("h2",{},eu?.nome||""),h("div",{class:"saldo"},fmt(c.saldo)),
+      h("div",{class:"box centro"},h("span",{html:eu?pino(eu.pino,eu.nome):""}),h("h2",{},eu?.nome||""),h("div",{class:"saldo"},fmt(c.saldo)),
         h("p",{},vez?"🎯 É a sua vez!":"Vez de "+(pub.jogadores?.[pub.vez]?.nome||"")),h("small",{},pub.msg||""),
         c.preso&&h("p",{},"Você está na Cadeia."),c.habeas?h("p",{},"Habeas Corpus: "+c.habeas):null));
+    // jogar os dados e encerrar a vez pelo celular
+    if(vez){
+      const jogada=(tipo,t,off)=>h("button",{class:"largo grande",disabled:off,onclick:e=>{e.target.disabled=true;enviar({tipo,n:pub.n||0})}},t);
+      const dados=Object.values(pub.dados||{}),casaAtual=CASAS[c.pos||0].n;
+      el.append(h("div",{class:"box centro"},dados[0]?h("div",{},dados.map(d=>h("span",{class:"dado"},"⚀⚁⚂⚃⚄⚅"[d-1]))):null,h("p",{},"Você está em ",h("b",{},casaAtual)),
+        c.fase==="rolar"?jogada("rolar","🎲 Jogar os dados",!!pub.devendo):c.fase==="carta"?h("p",{},"🃏 Toque na tela para virar a carta."):c.fase==="agir"?(pub.extra?jogada("rolar","🎲 Dupla! Jogar os dados",!!pub.devendo):jogada("encerrar","Encerrar a vez",!!pub.devendo)):null,
+        pub.devendo?h("small",{},"Aguardando pagamento."):null));
+    }
     if(pub.fim)el.append(h("div",{class:"box"},h("h2",{},"Fim de jogo"),pub.fim.map((r,i)=>h("p",{},`${i+1}º ${r.nome}: ${fmt(r.total)}`))));
     if(pub.desfazer&&!vez)el.append(h("div",{class:"box"},h("p",{},"Desfazer a última jogada no tablet?"),bt("Confirmar",{tipo:"confirma"})));
     if(div)el.append(h("div",{class:"box"},h("h3",{},"Pagamento: "+fmt(div.v)),h("p",{},div.motivo+(div.para?" → "+(pub.jogadores[div.para]?.nome||""):" → banco")),
@@ -79,8 +90,15 @@ export function celular(raiz,fb,uid){
   render();
   return [
     ()=>raiz.removeEventListener("focusout",solta),
+    ()=>{limparTela();document.removeEventListener("visibilitychange",acender);trava?.release()},
     fb.ouvir("carteiras/"+uid,v=>{c=v;if(v&&saldoAntes!==null&&v.saldo!==saldoAntes){bipe();navigator.vibrate?.(120)}saldoAntes=v?.saldo??null;render()}),
-    fb.ouvir("publico",v=>{pub=v;render()}),
+    fb.ouvir("publico",v=>{
+      pub=v;render();
+      const vezAgora=v&&!v.fim?v.vez:null;
+      if(vezAgora===uid&&vezAntes!==uid)suaVez();
+      vezAntes=vezAgora;
+      cartaNaTela(v&&v.carta&&v.carta.por===uid?v.carta:null,()=>enviar({tipo:"virar"}));
+    }),
     fb.ouvir("players/"+uid,p=>{if(!p?.ativo)fb.sair()}),
     fb.ouvir(".info/connected",v=>{online=!!v})
   ];
