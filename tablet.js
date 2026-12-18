@@ -116,7 +116,7 @@ export async function tablet(raiz,fb){
   function novaPartida(){
     const ids=Object.keys(players);
     const linhas=ids.map((u,i)=>{const c=h("input",{type:"checkbox"}),sel=h("select",{},Object.entries(PINOS).map(([k,v])=>h("option",{value:k},v.n)));sel.selectedIndex=i%8;const bola=h("span",{html:pino(sel.value,players[u].nome)});sel.onchange=()=>bola.innerHTML=pino(sel.value,players[u].nome);return {u,c,sel,el:h("div",{class:"item"},h("label",{},c,players[u].nome),h("div",{class:"escolha"},bola,sel))}});
-    const nb=h("select",{},[0,1,2,3].map(n=>h("option",{value:n},n?n+(n>1?" bots":" bot"):"Nenhum")));
+    const nb=h("select",{},[0,1,2,3,4].map(n=>h("option",{value:n},n?n+(n>1?" bots":" bot"):"Nenhum")));
     return h("div",{class:"cel"},voltar(),h("div",{class:"box"},h("h2",{},"Quem vai jogar?"),ids.length?linhas.map(l=>l.el):h("p",{},"Cadastre os jogadores primeiro."),
       h("div",{class:"item"},h("label",{},"🤖 Bots (jogam sozinhos)"),nb),
       h("p",{},"De 2 a 8 jogadores. A ordem de jogo é sorteada."),
@@ -125,7 +125,7 @@ export async function tablet(raiz,fb){
         if(e.length+n<2||e.length+n>8)return aviso("Escolha de 2 a 8 jogadores.");
         if(new Set(e.map(l=>l.sel.value)).size<e.length)return aviso("Cada jogador precisa de um pino de cor diferente.");
         const livres=Object.keys(PINOS).filter(k=>!e.some(l=>l.sel.value===k));
-        const bots=["Alfa","Beta","Gama"].slice(0,n).map((nome,i)=>({uid:"bot-"+(i+1),nome:nome+" 🤖",pino:livres[i],bot:true}));
+        const bots=["Alfa","Beta","Gama","Delta"].slice(0,n).map((nome,i)=>({uid:"bot-"+(i+1),nome:nome+" 🤖",pino:livres[i],bot:true}));
         s=M.nova([...e.map(l=>({uid:l.u,nome:players[l.u].nome,pino:l.sel.value})),...bots].sort(()=>Math.random()-.5),regras);antes=null;tela="mesa";visto={};botErros=0;
         fb.del("pedidos").then(salvar);render()})));
   }

@@ -18,8 +18,11 @@ export function julgar(s,u,f,rnd=Math.random){
   const p=s.j[u],ini=s.regras?.inicial??1500,devendo=s.dividas.some(d=>d.de===u);
   // quanto o bot precisa de dinheiro: apertado = flexível, folgado = firme
   const aperto=devendo||p.saldo<ini*.15?1:p.saldo>ini*.8?-1:0;
-  let recebe=dou.reduce((t,i)=>t+preco(i),0)+(f.pago||0)*(aperto>0?1.3:1)+(f.hc?40:0);
-  let entrega=quero.reduce((t,i)=>t+preco(i),0)+(f.peco||0);
+  // empresas valem mais que o preço (folgado 1,7× · normal 1,4× · apertado 1,2×); hipotecada vale menos (desconta o resgate)
+  const mult=aperto>0?1.2:aperto<0?1.7:1.4;
+  const valor=i=>preco(i)*(CASAS[i].t==="emp"?mult:1)-(s.props[i]?.hip?M.custoResgate(i):0);
+  let recebe=dou.reduce((t,i)=>t+valor(i),0)+(f.pago||0)*(aperto>0&&!quero.some(i=>CASAS[i].t==="emp")?1.3:1)+(f.hc?40:0);
+  let entrega=quero.reduce((t,i)=>t+valor(i),0)+(f.peco||0);
   for(const i of dou)if(completa(s,u,i,dou))recebe+=.6*preco(i);
   for(const i of quero){
     if(grupo(i).length&&grupo(i).every(k=>dono(s,k)===u))entrega+=1.0*preco(i); // desmancha grupo dele
@@ -27,6 +30,7 @@ export function julgar(s,u,f,rnd=Math.random){
   }
   if(!entrega)return recebe>0;
   const r=recebe/entrega;
+  if(quero.some(i=>CASAS[i].t==="emp"))return r>=1; // com empresa dele na jogada: ou paga o valor, ou ele nega
   const lim=aperto>0?.85:aperto<0?1.25:1.05; // apertado 0,85 · normal 1,05 · folgado 1,25
   return r>=lim?true:r<lim-.3?false:rnd()<(r-lim+.3)/.3;
 }
@@ -73,7 +77,7 @@ export function proxima(s,cartas,agora=Date.now(),rnd=Math.random){
     if(decidido.vai){
       for(const i of Object.keys(s.props)){
         const o=dono(s,i),pago=Math.round(preco(i)*1.4);
-        if(CASAS[i].t!=="rua"||o===u||s.j[o]?.bot||s.j[o]?.fora||s.props[i].hip)continue;
+        if((CASAS[i].t!=="rua")||o===u||s.j[o]?.bot||s.j[o]?.fora||s.props[i].hip)continue;
         if(!completa(s,u,i)||p.saldo-pago<res)continue;
         const q={tipo:"propor",para:o,dou:[],quero:[i],pago,peco:0,hc:false};
         if(tentar(s,u,q,cartas))return {f:x=>{M.pedido(x,u,q);x.bp={n:s.n,t:Date.now()}}};

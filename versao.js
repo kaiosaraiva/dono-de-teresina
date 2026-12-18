@@ -1,1 +1,1 @@
-export const VERSAO="1.7";
+export const VERSAO="1.8";
