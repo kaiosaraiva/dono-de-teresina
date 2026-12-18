@@ -115,6 +115,6 @@ label{display:block}
 .anuncio.vez{z-index:15}body:has(.sobre) .anuncio:not(.vez){top:9%}
 /* 1.5 */
 .logo.topo{display:block;width:min(260px,70%);margin:.2rem auto .6rem;filter:drop-shadow(0 2px 4px #0006)}
-.linha-bot{display:flex;justify-content:space-between;gap:8px;margin:.25rem 0;padding:.5rem .7rem;border-left:6px solid var(--c);background:var(--card);border-radius:8px}
+.linha-bot{width:100%;border-top:0;border-right:0;border-bottom:0;color:var(--txt);text-align:left;font:inherit;cursor:pointer;display:flex;justify-content:space-between;gap:8px;margin:.25rem 0;padding:.5rem .7rem;border-left:6px solid var(--c);background:var(--card);border-radius:8px}
 .linha-bot small{opacity:.8}
 .pinos.muitos .pino{width:calc(var(--l,90vmin)/34)!important;height:calc(var(--l,90vmin)/34)!important}

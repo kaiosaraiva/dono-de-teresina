@@ -15,16 +15,20 @@ const completa=(s,u,i,extra=[])=>grupo(i).length>0&&grupo(i).every(k=>k===String
 // avalia uma proposta: aceita o que sai no lucro, recusa o que sai no prejuízo, perto do equilíbrio decide na sorte
 export function julgar(s,u,f,rnd=Math.random){
   const dou=(f.dou||[]).map(String),quero=(f.quero||[]).map(String);
-  let recebe=dou.reduce((t,i)=>t+preco(i),0)+(f.pago||0)+(f.hc?40:0);
+  const p=s.j[u],ini=s.regras?.inicial??1500,devendo=s.dividas.some(d=>d.de===u);
+  // quanto o bot precisa de dinheiro: apertado = flexível, folgado = firme
+  const aperto=devendo||p.saldo<ini*.15?1:p.saldo>ini*.8?-1:0;
+  let recebe=dou.reduce((t,i)=>t+preco(i),0)+(f.pago||0)*(aperto>0?1.3:1)+(f.hc?40:0);
   let entrega=quero.reduce((t,i)=>t+preco(i),0)+(f.peco||0);
   for(const i of dou)if(completa(s,u,i,dou))recebe+=.6*preco(i);
   for(const i of quero){
     if(grupo(i).length&&grupo(i).every(k=>dono(s,k)===u))entrega+=1.0*preco(i); // desmancha grupo dele
-    if(grupo(i).length&&grupo(i).every(k=>k===i||dono(s,k)===f.de||dou.includes(k)))entrega+=.8*preco(i); // completa o do outro
+    if(grupo(i).length&&grupo(i).every(k=>k===i||dono(s,k)===f.de||dou.includes(k)))entrega+=.4*preco(i); // completa o do outro
   }
   if(!entrega)return recebe>0;
   const r=recebe/entrega;
-  return r>=1.15?true:r<.85?false:rnd()<(r-.85)/.3;
+  const lim=aperto>0?.85:aperto<0?1.25:1.05; // apertado 0,85 · normal 1,05 · folgado 1,25
+  return r>=lim?true:r<lim-.3?false:rnd()<(r-lim+.3)/.3;
 }
 
 function dinheiro(s,u,d,cartas){
