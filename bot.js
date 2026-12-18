@@ -52,6 +52,7 @@ export function proxima(s,cartas,agora=Date.now(),rnd=Math.random){
   const p=s.j[u],res=reserva(s);
   if(s.fase==="rolar"){
     if(p.preso&&p.habeas)return {f:x=>M.pedido(x,u,{tipo:"habeas"})};
+    if(p.preso&&p.saldo>(s.regras?.inicial??1500)*.6&&tentar(s,u,{tipo:"fianca"},cartas))return {f:x=>M.pedido(x,u,{tipo:"fianca"})};
     return {f:x=>M.jogarDados(x,cartas)};
   }
   if(s.fase==="carta")return {f:x=>M.pedido(x,u,{tipo:"virar"})};

@@ -42,7 +42,8 @@ function cobrar(s,de,para,v,motivo,confirmar){
   }
   else s.dividas.push({de,para:para||"",v,motivo});
 }
-function prender(s,uid){const p=s.j[uid];p.pos=10;p.preso=true;p.tent=0;s.extra=false;s.duplas=0;s.msg=p.nome+" foi para a Cadeia.";anunciar(s,"🚔 "+s.msg)}
+// via: casa onde o pino "chega" na tela antes de ser levado para a Cadeia
+function prender(s,uid,via){const p=s.j[uid];p.via=via??p.pos;p.pos=10;p.preso=true;p.tent=0;s.extra=false;s.duplas=0;s.msg=p.nome+" foi para a Cadeia.";anunciar(s,"🚔 "+s.msg)}
 export function aluguel(s,i,soma){
   const c=CASAS[i],pr=s.props[i];
   if(!pr||pr.hip)return 0;
@@ -65,7 +66,7 @@ function cair(s,uid,cartas,rnd){
     }
   }else if(c.t==="paga")cobrar(s,uid,null,c.v,c.n);
   else if(c.t==="recebe"){mover(s,uid,c.v,c.n);anunciar(s,p.nome+" recebeu "+fmt(c.v)+" · "+c.n)}
-  else if(c.t==="prende")prender(s,uid);
+  else if(c.t==="prende")prender(s,uid,i);
   else if(c.t==="sorte")tirarCarta(s,uid,cartas,rnd);
 }
 function tirarCarta(s,uid,cartas,rnd){
@@ -86,7 +87,7 @@ function virar(s){
     case"pagar":cobrar(s,uid,null,v,"Carta");break;
     case"receber_cada":outros.forEach(o=>cobrar(s,o,uid,v,"Carta de "+p.nome));break;
     case"pagar_cada":outros.forEach(o=>cobrar(s,uid,o,v,"Carta"));break;
-    case"cadeia":prender(s,uid);break;
+    case"cadeia":prender(s,uid,s.j[uid].pos);break;
     case"rejogar":s.extra=true;break;
     case"habeas":p.habeas++;break;
     case"inicio":p.pos=0;mover(s,uid,salario(s),"Salário");anunciar(s,p.nome+" voltou ao Início e recebeu "+fmt(salario(s)));break;
@@ -104,7 +105,7 @@ export function rolar(s,cartas,rnd=Math.random){
     else s.msg=p.nome+" não tirou dupla (tentativa "+p.tent+" de 3).";
     return s;
   }
-  if(dupla&&++s.duplas>=3){prender(s,uid);return s}
+  if(dupla&&++s.duplas>=3){prender(s,uid,(p.pos+a+b)%40);return s}
   s.extra=dupla;
   avancar(s,uid,a+b);cair(s,uid,cartas,rnd);
   if(p.preso)s.extra=false;
@@ -171,6 +172,10 @@ export function pedido(s,uid,q,cartas){
       const d=s.dividas.find(x=>x.de===uid);exigir(d,"Você não tem dívida.");
       if(d.para)mover(s,d.para,p.saldo,"Falência de "+p.nome);
       p.saldo=0;terminar(s,uid);s.j[uid].fora=true;break}
+    case"fianca":{
+      const v=s.regras?.fianca??FIANCA;
+      exigir(vez&&p.preso&&s.fase==="rolar","Não dá para pagar a fiança agora.");exigir(p.saldo>=v,"Saldo insuficiente para a fiança.");
+      p.preso=false;p.tent=0;mover(s,uid,-v,"Fiança");s.msg=p.nome+" pagou a fiança e saiu da Cadeia.";anunciar(s,"🔓 "+s.msg);break}
     case"habeas":
       exigir(vez&&p.preso&&p.habeas>0&&s.fase==="rolar","Não dá para usar agora.");
       p.habeas--;p.preso=false;s.msg=p.nome+" usou o Habeas Corpus.";break;
