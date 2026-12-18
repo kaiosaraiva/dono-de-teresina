@@ -37,10 +37,10 @@ R("Ponte da Amizade","#c9a20d",280,[22,110,330,800,975,1150],150,130),
 E("Ambev",150,40,75),
 R("Av. Maranhão","#c9a20d",260,[22,110,330,800,975,1150],150,130),S,
 R("Pr. da Bandeira","#c9a20d",260,[26,130,360,850,1025,1200],150,140)];
-export const PINOS={preto:{n:"Preto",c:"#111111"},vermelho:{n:"Vermelho",c:"#e11d1d"},azul:{n:"Azul",c:"#1d4ed8"},rosa:{n:"Rosa",c:"#ec4899"},verde:{n:"Verde",c:"#16a34a"},laranja:{n:"Laranja",c:"#f97316"}};
+export const PINOS={preto:{n:"Preto",c:"#111111"},vermelho:{n:"Vermelho",c:"#e11d1d"},azul:{n:"Azul",c:"#1d4ed8"},rosa:{n:"Rosa",c:"#ec4899"},verde:{n:"Verde",c:"#16a34a"},laranja:{n:"Laranja",c:"#f97316"},amarelo:{n:"Amarelo",c:"#facc15",t:"#111"},roxo:{n:"Roxo",c:"#7c3aed"}};
 export function pino(cor,nome){
   const letra=(String(nome||"").match(/[\p{L}\p{N}]/u)||[""])[0].toUpperCase();
-  return `<svg viewBox="0 0 40 40" class="pino"><circle cx="20" cy="20" r="19" fill="#111"/><circle cx="20" cy="20" r="17.5" fill="#fff"/><circle cx="20" cy="20" r="14.5" fill="${PINOS[cor]?.c||"#111111"}"/><text x="20" y="27" text-anchor="middle" font-size="20" font-weight="900" font-family="sans-serif" fill="#fff">${letra}</text></svg>`;
+  return `<svg viewBox="0 0 40 40" class="pino"><circle cx="20" cy="20" r="19" fill="#111"/><circle cx="20" cy="20" r="17.5" fill="#fff"/><circle cx="20" cy="20" r="14.5" fill="${PINOS[cor]?.c||"#111111"}"/><text x="20" y="27" text-anchor="middle" font-size="20" font-weight="900" font-family="sans-serif" fill="${PINOS[cor]?.t||"#fff"}">${letra}</text></svg>`;
 }
 export const CARTAS=[
 ["reves","cadeia",0,"A viatura passou e levou você. Direto para a Cadeia."],

@@ -17,10 +17,10 @@ export function celular(raiz,fb,uid){
     if(document.activeElement?.closest?.(".cel form")){pendente=true;return}
     pendente=false; // não apaga o que está sendo digitado
     const sair=h("button",{class:"sec",onclick:()=>fb.sair()},"Sair");
-    if(!c||!pub)return raiz.replaceChildren(h("div",{class:"noite centro"},h("h1",{},"Dono de Teresina"),h("p",{},"Aguardando o tablet começar a partida."),sair));
+    if(!c||!pub)return raiz.replaceChildren(h("div",{class:"noite centro"},h("img",{class:"logo entrada",src:"logo.svg",alt:"Dono de Teresina"}),h("p",{},"Aguardando o tablet começar a partida."),sair));
     const eu=pub.jogadores?.[uid],vez=pub.vez===uid&&!pub.fim,outros=Object.entries(pub.jogadores||{}).filter(([u,j])=>u!==uid&&!j.fora);
     const props=limpo(c.props),div=c.dividas?.[0],of=c.oferta;
-    const el=h("div",{class:"cel"},
+    const el=h("div",{class:"cel"},h("img",{class:"logo topo",src:"logo.svg",alt:"Dono de Teresina"}),
       h("div",{class:"box centro"},h("span",{html:eu?pino(eu.pino,eu.nome):""}),h("h2",{},eu?.nome||""),h("div",{class:"saldo"},fmt(c.saldo)),
         h("p",{},vez?"🎯 É a sua vez!":"Vez de "+(pub.jogadores?.[pub.vez]?.nome||"")),h("small",{},pub.msg||""),
         c.preso&&h("p",{},"Você está na Cadeia."),c.habeas?h("p",{},"Habeas Corpus: "+c.habeas):null));
@@ -64,6 +64,9 @@ export function celular(raiz,fb,uid){
       :qtd?h("div",{class:"baralho"},Object.entries(props).map(minha)):h("div",{class:"box"},"Você ainda não tem ativos."));
     paginas.inicio.append(h("div",{class:"box"},h("h3",{},"Extrato"),(c.hist||[]).length?(c.hist||[]).map(x=>h("p",{class:"lanc "+(x.v>0?"mais":"menos")},h("span",{},x.motivo),h("b",{},(x.v>0?"+ ":"− ")+fmt(Math.abs(x.v))))):h("p",{},"Sem movimentação ainda.")),sair,h("p",{class:"centro"},"Versão "+VERSAO));
 
+    // propriedades dos bots são públicas (eles não têm celular); as dos outros jogadores continuam secretas
+    const botsPub=Object.values(pub.bots||{}).filter(b=>!b.fora),donoBot={};
+    botsPub.forEach(b=>Object.keys(limpo(b.props)).forEach(i=>donoBot[i]=b.nome));
     const soNaVez=t=>h("div",{class:"box"},t+" só na sua vez.");
     if(vez&&outros.length){
       const sel=()=>h("select",{},outros.map(([u,j])=>h("option",{value:u},j.nome)));
@@ -75,10 +78,12 @@ export function celular(raiz,fb,uid){
       const com=sel(),pago=num("Eu pago em R$"),peco=num("Eu peço em R$"),hc=h("input",{type:"checkbox"});
       const marcar=ids=>ids.map(i=>({i,c:h("input",{type:"checkbox"})}));
       const dou=marcar(Object.keys(props)),quero=marcar(CASAS.map((k,i)=>i).filter(i=>(CASAS[i].t==="rua"||CASAS[i].t==="emp")&&!props[i]).map(String));
-      const lista=l=>l.map(x=>h("label",{},x.c,nomeRua(x.i))),marcados=l=>l.filter(x=>x.c.checked).map(x=>x.i);
+      const lista=l=>l.map(x=>h("label",{},x.c,nomeRua(x.i),donoBot[x.i]?h("small",{}," · "+donoBot[x.i]):"")),marcados=l=>l.filter(x=>x.c.checked).map(x=>x.i);
       paginas.negocios.append(h("form",{class:"box",onsubmit:e=>{e.preventDefault();document.activeElement.blur();if(mil(pago)===null||mil(peco)===null)return errado();enviar({tipo:"propor",para:com.value,dou:marcados(dou),quero:marcados(quero),pago:mil(pago),peco:mil(peco),hc:hc.checked});aviso("Proposta enviada.")}},
         h("h3",{},"Propor negócio"),"Com quem",com,h("h3",{},"Eu entrego"),lista(dou),c.habeas?h("label",{},hc,"Meu Habeas Corpus"):null,pago,h("h3",{},"Eu quero"),h("small",{},"Pergunte na mesa quem é o dono."),h("details",{},h("summary",{},"Escolher propriedades"),lista(quero)),peco,h("button",{class:"largo"},"Enviar proposta")));
     }else{paginas.pix.append(soNaVez("Pix"));paginas.negocios.append(soNaVez("Trocas, compras e vendas"))}
+    if(botsPub.length)paginas.negocios.append(...botsPub.map(b=>{const ps=Object.entries(limpo(b.props));
+      return h("div",{class:"box"},h("h3",{},"🤖 "+b.nome.replace(" 🤖","")),ps.length?ps.map(([i,x])=>h("p",{class:"linha-bot",style:"--c:"+(CASAS[i].cor||"#27408b")},h("span",{},CASAS[i].n),h("small",{},(x.hip?"hipotecada":"")+(x.casas?(x.hip?" · ":"")+(x.casas>=5?"hotel":x.casas+(x.casas>1?" casas":" casa")):"")))):h("p",{},"Ainda sem propriedades."))}));
     const abas=h("nav",{class:"abas"},[["inicio","🏠","Início"],["ativos","🃏","Ativos"],["pix","💸","Pix"],["negocios","🤝","Negócios"]].map(([k,ic,t])=>h("button",{class:aba===k?"ativa":"",onclick:()=>{aba=k;document.activeElement.blur();pendente=false;render()}},h("span",{},ic),t)));
     el.append(paginas[aba],abas);
     const abertos=[...raiz.querySelectorAll("details[open]>summary")].map(x=>x.textContent);

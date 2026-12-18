@@ -10,7 +10,7 @@ export const PADRAO={inicial:INICIAL,salario:SALARIO,fianca:FIANCA};
 export function nova(lista,regras={}){ // [{uid,nome,pino}]
   const r={...PADRAO,...regras};
   const s={n:0,av:0,anuncio:null,regras:r,ordem:lista.map(j=>j.uid),vez:0,fase:"rolar",duplas:0,extra:false,dados:[0,0],msg:"Boa partida!",j:{},props:{},dividas:[],ofertas:{},monte:[],carta:null,fim:null};
-  for(const j of lista)s.j[j.uid]={nome:j.nome,pino:j.pino,saldo:r.inicial,pos:0,preso:false,tent:0,habeas:0,fora:false,hist:[]};
+  for(const j of lista)s.j[j.uid]={nome:j.nome,pino:j.pino,bot:!!j.bot,saldo:r.inicial,pos:0,preso:false,tent:0,habeas:0,fora:false,hist:[]};
   return s;
 }
 export const limpo=o=>Object.fromEntries(Object.entries(o||{}).filter(([,v])=>v));

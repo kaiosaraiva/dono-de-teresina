@@ -2,7 +2,7 @@ import {h,bipe,prefs} from "./util.js";
 import {fmt} from "./motor.js";
 let caixa=null,chave=null,dispensada=null;
 // carta de Sorte ou Revés: sai virada; um toque em qualquer lugar vira (nos dois aparelhos)
-export function cartaNaTela(c,virar){
+export function cartaNaTela(c,virar,auto){
   if(!c||c.n===dispensada){if(!c){caixa?.remove();caixa=chave=null}return}
   if(chave!==c.n){
     caixa?.remove();chave=c.n;
@@ -17,6 +17,7 @@ export function cartaNaTela(c,virar){
     if(!carta.classList.contains("virada")){bipe();requestAnimationFrame(()=>requestAnimationFrame(()=>carta.classList.add("virada")))}
     dica.textContent="Toque para fechar";
     const desde=Date.now();
+    if(auto&&!carta.dataset.auto){carta.dataset.auto=1;setTimeout(()=>{if(caixa===minha){dispensada=c.n;minha.remove();caixa=chave=null}},3200)}
     minha.onclick=()=>{if(Date.now()-desde<700)return;dispensada=c.n;minha.remove();caixa=chave=null};
   }else{
     carta.classList.remove("virada");dica.textContent="Toque em qualquer lugar para virar";
