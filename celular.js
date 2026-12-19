@@ -6,7 +6,7 @@ import {cartao} from "./carta.js";
 import {VERSAO} from "./versao.js";
 
 export function celular(raiz,fb,uid){
-  let c=null,pub=null,perfil=null,resVisto=undefined,tinhaDiv=false,contra=false,online=true,saldoAntes=null,pendente=false,aba="inicio",lado="livres",vendo=null,vezAntes=null,enviado=0,trava=null;
+  let c=null,pub=null,pens=null,perfil=null,resVisto=undefined,tinhaDiv=false,contra=false,online=true,saldoAntes=null,pendente=false,aba="inicio",lado="livres",vendo=null,vezAntes=null,enviado=0,trava=null;
   const acender=async()=>{try{if(prefs().acesa&&document.visibilityState==="visible"&&(!trava||trava.released))trava=await navigator.wakeLock.request("screen")}catch{}};
   document.addEventListener("visibilitychange",acender);acender();
   const enviar=q=>{if(!online)return aviso("Sem internet.");fb.push("pedidos/"+uid,q).catch(e=>aviso(e.message))};
@@ -17,6 +17,8 @@ export function celular(raiz,fb,uid){
   const mil=e=>{const v=+e.value.replace(/\D/g,"");return v%1000?null:v/1000};
   const errado=()=>aviso("Use valores de mil em mil. Ex.: 50.000");
   const reais=k=>k?(k*1000).toLocaleString("pt-BR"):"";
+  const lerOculto=()=>{try{return localStorage.getItem("saldoOculto")==="1"}catch{return false}};
+  const gravaOculto=v=>{try{localStorage.setItem("saldoOculto",v?"1":"0")}catch{}};
   const estat=()=>{const e=perfil?.stats||{},jg=e.jogos||0,v=e.vitorias||0;
     const li=(t,x)=>h("p",{class:"lanc"},h("span",{},t),h("b",{},x));
     return h("div",{class:"box"},h("h3",{},"📊 Suas estatísticas"),li("Partidas jogadas",jg),li("Vitórias","🏆 "+v),li("Aproveitamento",jg?Math.round(100*v/jg)+"%":"—"),li("Melhor sequência de vitórias",e.melhorSeq||0),
@@ -27,9 +29,10 @@ export function celular(raiz,fb,uid){
     const sair=h("button",{class:"sec",onclick:()=>fb.sair()},"Sair");
     if(!c||!pub)return raiz.replaceChildren(h("div",{class:"noite centro"},h("img",{class:"logo entrada",src:"logo.svg",alt:"Dono de Teresina"}),h("p",{},"Aguardando o tablet começar a partida."),estat(),sair));
     const eu=pub.jogadores?.[uid],vez=pub.vez===uid&&!pub.fim,outros=Object.entries(pub.jogadores||{}).filter(([u,j])=>u!==uid&&!j.fora);
-    const props=limpo(c.props),div=c.dividas?.[0],of=c.oferta;
+    const props=limpo(c.props),div=c.dividas?.[0],of=c.oferta,oculto=lerOculto();
+    const dinheiro=v=>oculto?"R$ ••••••":fmt(v);
     const el=h("div",{class:"cel"},h("img",{class:"logo topo",src:"logo.svg",alt:"Dono de Teresina"}),
-      h("div",{class:"box centro"},h("span",{html:eu?pino(eu.pino,eu.nome):""}),h("h2",{},eu?.nome||""),h("div",{class:"saldo"},fmt(c.saldo)),
+      h("div",{class:"box centro"},h("span",{html:eu?pino(eu.pino,eu.nome):""}),h("h2",{},eu?.nome||""),h("div",{class:"saldo"},oculto?"R$ ••••••":fmt(c.saldo),h("button",{class:"olho",title:oculto?"Mostrar saldo":"Esconder saldo",onclick:()=>{gravaOculto(!oculto);render()}},oculto?"🙈":"👁️")),
         h("p",{},vez?"🎯 É a sua vez!":"Vez de "+(pub.jogadores?.[pub.vez]?.nome||"")),h("small",{},pub.msg||""),
         c.preso&&h("p",{},"Você está na Cadeia."),c.habeas?h("p",{},"Habeas Corpus: "+c.habeas):null));
     // jogar os dados e encerrar a vez pelo celular
@@ -40,7 +43,7 @@ export function celular(raiz,fb,uid){
         c.fase==="rolar"?jogada("rolar","🎲 Jogar os dados",!!pub.devendo):c.fase==="carta"?h("p",{},"🃏 Toque na tela para virar a carta."):c.fase==="agir"?(pub.extra?jogada("rolar","🎲 Dupla! Jogar os dados",!!pub.devendo):jogada("encerrar","Encerrar a vez",!!pub.devendo)):null,
         pub.devendo?h("small",{},"Aguardando pagamento."):null));
     }
-    if(pub.fim)el.append(h("div",{class:"box"},h("h2",{},"Fim de jogo"),pub.fim.map((r,i)=>h("p",{},r.fora?`${r.nome}: saiu da partida`:`${["🥇","🥈","🥉"][i]||i+1+"º"} ${r.nome}: ${fmt(r.total)}`))));
+    if(pub.fim)el.append(h("div",{class:"box"},h("h2",{},"Fim de jogo"),pub.fim.map((r,i)=>h("p",{},r.fora?`${r.nome}: saiu da partida`:`${["🥇","🥈","🥉"][i]||i+1+"º"} ${r.nome}: ${fmt(r.total)} (saldo ${fmt(r.saldo)} + bens ${fmt(r.bens)})`))));
     if(pub.desfazer&&!vez)el.append(h("div",{class:"box"},h("p",{},"Desfazer a última jogada no tablet?"),bt("Confirmar",{tipo:"confirma"})));
     if(div&&!tinhaDiv)aba="pix"; // dívida nova: leva direto para a aba Pix
     tinhaDiv=!!div;
@@ -57,8 +60,10 @@ export function celular(raiz,fb,uid){
       el.append(h("div",{class:"box"},h("h3",{},"Proposta de "+(pub.jogadores[of.de]?.nome||"")),h("p",{},"Você recebe: "+txt(of.dou,of.pago,of.hc)),h("p",{},"Você entrega: "+txt(of.quero,of.peco)),
         of.contra?h("p",{class:"centro"},"↩️ Contraproposta"):null,
         bt("Aceitar",{tipo:"responder",aceito:true}),bt("Recusar",{tipo:"responder",aceito:false},{class:"sec"}),
-        h("button",{class:"sec",onclick:()=>{contra=!contra;render()}},contra?"Cancelar contraproposta":"Contrapropor")));
-      if(contra)el.append(contraForm(of));
+        of.contra?null:h("button",{class:"sec",onclick:()=>{contra=!contra;if(contra)enviar({tipo:"pensando"});render()}},contra?"Cancelar contraproposta":"Contrapropor")));
+      if(of.contra)contra=false;
+      if(contra){el.append(contraForm(of));
+        if(!pens)pens=setInterval(()=>{if(contra&&c?.oferta)enviar({tipo:"pensando"});else{clearInterval(pens);pens=null}},10000)}
     }
 
     const paginas={inicio:h("div"),ativos:h("div"),pix:h("div"),negocios:h("div"),perfil:h("div")};
@@ -91,7 +96,7 @@ export function celular(raiz,fb,uid){
     paginas.ativos.append(h("div",{class:"chaves"},chave("livres","Disponíveis ("+livres.length+")"),chave("meus","Meus ("+qtd+")")),
       lado==="livres"?h("div",{},livres.length?livres.map(livre):h("div",{class:"box"},"O banco não tem mais nada à venda."))
       :qtd?h("div",{class:"baralho"},Object.entries(props).map(minha)):h("div",{class:"box"},"Você ainda não tem ativos."));
-    paginas.inicio.append(h("div",{class:"box"},h("h3",{},"Extrato"),(c.hist||[]).length?(c.hist||[]).map(x=>h("p",{class:"lanc "+(x.v>0?"mais":"menos")},h("span",{},x.motivo),h("b",{},(x.v>0?"+ ":"− ")+fmt(Math.abs(x.v))))):h("p",{},"Sem movimentação ainda.")),sair,h("p",{class:"centro"},"Versão "+VERSAO));
+    paginas.inicio.append(h("div",{class:"box"},h("h3",{},"Extrato"),(c.hist||[]).length?(c.hist||[]).map(x=>h("p",{class:"lanc "+(x.v>0?"mais":"menos")},h("span",{},x.motivo),h("b",{},(x.v>0?"+ ":"− ")+dinheiro(Math.abs(x.v))))):h("p",{},"Sem movimentação ainda.")),sair,h("p",{class:"centro"},"Versão "+VERSAO));
 
     // propriedades dos bots são públicas (eles não têm celular); as dos outros jogadores continuam secretas
     const botsPub=Object.values(pub.bots||{}).filter(b=>!b.fora),donoBot={};
@@ -112,8 +117,8 @@ export function celular(raiz,fb,uid){
       const marcar=ids=>ids.map(i=>({i,c:h("input",{type:"checkbox"})}));
       const dou=marcar(Object.keys(props)),quero=marcar(CASAS.map((k,i)=>i).filter(i=>(CASAS[i].t==="rua"||CASAS[i].t==="emp")&&!props[i]).map(String));
       const lista=l=>l.map(x=>h("label",{},x.c,nomeRua(x.i),donoBot[x.i]?h("small",{}," · "+donoBot[x.i]):"")),marcados=l=>l.filter(x=>x.c.checked).map(x=>x.i);
-      paginas.negocios.append(h("form",{class:"box",onsubmit:e=>{e.preventDefault();document.activeElement.blur();if(mil(pago)===null||mil(peco)===null)return errado();enviar({tipo:"propor",para:com.value,dou:marcados(dou),quero:marcados(quero),pago:mil(pago),peco:mil(peco),hc:hc.checked});aviso("Proposta enviada.")}},
-        h("h3",{},"Propor negócio"),"Com quem",com,h("h3",{},"Eu entrego"),lista(dou),c.habeas?h("label",{},hc,"Meu Habeas Corpus"):null,pago,h("h3",{},"Eu quero"),h("small",{},"Pergunte na mesa quem é o dono."),h("details",{},h("summary",{},"Escolher propriedades"),lista(quero)),peco,h("button",{class:"largo"},"Enviar proposta")));
+      paginas.negocios.append(h("form",{class:"box",onsubmit:e=>{e.preventDefault();document.activeElement.blur();if((c.propMax??3)<99&&(c.prop||0)>=(c.propMax??3))return aviso("Suas propostas desta vez acabaram.");if(mil(pago)===null||mil(peco)===null)return errado();enviar({tipo:"propor",para:com.value,dou:marcados(dou),quero:marcados(quero),pago:mil(pago),peco:mil(peco),hc:hc.checked});aviso("Proposta enviada.")}},
+        h("h3",{},"Propor negócio"),h("small",{},"Propostas nesta vez: "+(c.prop||0)+" de "+((c.propMax??3)>=99?"∞":(c.propMax??3))),"Com quem",com,h("h3",{},"Eu entrego"),lista(dou),c.habeas?h("label",{},hc,"Meu Habeas Corpus"):null,pago,h("h3",{},"Eu quero"),h("small",{},"Pergunte na mesa quem é o dono."),h("details",{},h("summary",{},"Escolher propriedades"),lista(quero)),peco,h("button",{class:"largo"},"Enviar proposta")));
     }else paginas.negocios.append(soNaVez("Trocas, compras e vendas"));
     if(botsPub.length)paginas.negocios.append(...botsPub.map(b=>{const ps=Object.entries(limpo(b.props));
       return h("div",{class:"box"},h("h3",{},"🤖 "+b.nome.replace(" 🤖","")),ps.length?ps.map(([i,x])=>h("div",{},h("button",{class:"linha-bot",style:"--c:"+(CASAS[i].cor||"#27408b"),onclick:()=>{vendo=vendo===i?null:i;render()}},h("span",{},CASAS[i].n),h("small",{},(x.hip?"hipotecada":"")+(x.casas?(x.hip?" · ":"")+(x.casas>=5?"hotel":x.casas+(x.casas>1?" casas":" casa")):""))),vendo===i?h("div",{class:"slot"},cartao(i)):null)):h("p",{},"Ainda sem propriedades."))}));
@@ -128,7 +133,7 @@ export function celular(raiz,fb,uid){
   render();
   return [
     ()=>raiz.removeEventListener("focusout",solta),
-    ()=>{limparTela();document.removeEventListener("visibilitychange",acender);trava?.release()},
+    ()=>{limparTela();clearInterval(pens);document.removeEventListener("visibilitychange",acender);trava?.release()},
     fb.ouvir("carteiras/"+uid,v=>{c=v;if(v&&saldoAntes!==null&&v.saldo!==saldoAntes){bipe();navigator.vibrate?.(120)}saldoAntes=v?.saldo??null;render()}),
     fb.ouvir("publico",v=>{
       pub=v;

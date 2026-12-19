@@ -23,7 +23,7 @@ export async function tablet(raiz,fb){
         bots:Object.fromEntries(s.ordem.filter(u=>s.j[u].bot).map(u=>[u,{nome:s.j[u].nome,fora:s.j[u].fora,props:Object.fromEntries(Object.entries(s.props).filter(([,x])=>x.dono===u).map(([i,x])=>[i,{casas:x.casas||0,hip:!!x.hip}]))}]))};
       for(const u of s.ordem){
         const p=s.j[u];if(p.bot)continue;
-        up["carteiras/"+u]={saldo:p.saldo,hist:p.hist,habeas:p.habeas,preso:p.preso,fianca:s.regras?.fianca??M.FIANCA,pos:p.pos,fase:s.fase,
+        up["carteiras/"+u]={saldo:p.saldo,hist:p.hist,habeas:p.habeas,preso:p.preso,fianca:s.regras?.fianca??M.FIANCA,prop:p.prop||0,propMax:s.regras?.propostas??3,pos:p.pos,fase:s.fase,
           props:Object.fromEntries(Object.entries(s.props).filter(([,x])=>x.dono===u)),
           dividas:s.dividas.filter(d=>d.de===u),oferta:s.ofertas[u]||null};
       }
@@ -98,8 +98,8 @@ export async function tablet(raiz,fb){
     if(s.fim){
       const vivos=s.fim.filter(r=>!r.fora),medalha=["🥇","🥈","🥉"],ordemPodio=[1,0,2].filter(i=>vivos[i]),resto=s.fim.filter((r,i)=>i>=3||r.fora);
       meio.append(h("h1",{},"🏆 Fim de jogo"),
-        h("div",{class:"podio"},ordemPodio.map(i=>{const r=vivos[i];return h("div",{class:"degrau d"+(i+1)},h("span",{html:pino(s.j[r.uid].pino,r.nome)}),h("b",{},r.nome),h("small",{},M.fmt(r.total)),h("div",{class:"bloco"},medalha[i]))})),
-        resto.length?h("div",{class:"resto"},resto.map(r=>h("p",{},r.fora?`${r.nome}: saiu da partida`:`${s.fim.indexOf(r)+1}º ${r.nome}: ${M.fmt(r.total)}`))):null,
+        h("div",{class:"podio"},ordemPodio.map(i=>{const r=vivos[i];return h("div",{class:"degrau d"+(i+1)},h("span",{html:pino(s.j[r.uid].pino,r.nome)}),h("b",{},r.nome),h("small",{},M.fmt(r.total)),h("small",{},"saldo "+M.fmt(r.saldo)+" + bens "+M.fmt(r.bens)),h("div",{class:"bloco"},medalha[i]))})),
+        resto.length?h("div",{class:"resto"},resto.map(r=>h("p",{},r.fora?`${r.nome}: saiu da partida`:`${s.fim.indexOf(r)+1}º ${r.nome}: ${M.fmt(r.total)} (saldo ${M.fmt(r.saldo)} + bens ${M.fmt(r.bens)})`))):null,
         bt("Encerrar partida",()=>{s=null;antes=null;tela="inicio";salvar();render()}));
     }else{
       meio.append(h("h2",{},h("span",{html:pino(p.pino,p.nome)})," Vez de "+p.nome+(p.preso?" (na Cadeia)":"")),
@@ -177,7 +177,8 @@ export async function tablet(raiz,fb){
     const sel=(k,ops)=>{const e=h("select",{onchange:ev=>muda(k,isNaN(ev.target.value)?ev.target.value:+ev.target.value)},ops.map(([v,t])=>h("option",{value:v},t)));e.value=p[k];return e};
     const liga=(k,t)=>h("label",{},h("input",{type:"checkbox",checked:p[k],onchange:e=>muda(k,e.target.checked)}),t);
     const campos=[["inicial","Dinheiro inicial"],["salario","Salário ao passar pelo Início"],["fianca","Fiança da Cadeia"]].map(([k,t])=>{const e=h("input",{type:"number",min:0,step:1000,inputmode:"numeric",value:regras[k]*1000});return {k,e,el:h("label",{},t+" (R$)",e)}});
-    const salvarRegras=async()=>{const novo={};
+    const propSel=h("select",{},[[1,"1"],[2,"2"],[3,"3"],[5,"5"],[99,"Sem limite"]].map(([v,t])=>h("option",{value:v},t)));propSel.value=regras.propostas??3;
+    const salvarRegras=async()=>{const novo={propostas:+propSel.value};
       for(const {k,e} of campos){const v=+e.value;if(e.value===""||v<0||v%1000)return aviso("Use valores de mil em mil. Ex.: 1500000");novo[k]=v/1000}
       if(!novo.inicial)return aviso("O dinheiro inicial precisa ser maior que zero.");
       try{await fb.set("banco/config",novo);regras=novo;aviso("Ajustes salvos. Valem a partir da próxima partida.")}catch(e){aviso(e.message)}};
@@ -192,7 +193,7 @@ export async function tablet(raiz,fb){
         bt("Salvar",()=>{if(!tx.value.trim())return aviso("Escreva o texto.");fb.set("cartas/"+id,{tipo:ti.value,efeito:ef.value,valor:Math.max(0,Math.round((+va.value||0)/1000)*1000),texto:tx.value.trim(),ativa:on.checked}).then(()=>aviso("Carta salva."))}),
         bt("Apagar",()=>confirm("Apagar esta carta?")&&fb.del("cartas/"+id).then(render),{class:"sec"}))};
     return h("div",{class:"cel"},voltar(),
-      h("div",{class:"box"},h("h2",{},"Ajustes da partida"),campos.map(x=>x.el),bt("Salvar ajustes",salvarRegras),h("p",{},"Valem a partir da próxima partida.")),
+      h("div",{class:"box"},h("h2",{},"Ajustes da partida"),campos.map(x=>x.el),h("label",{},"Propostas por vez",propSel),bt("Salvar ajustes",salvarRegras),h("p",{},"Valem a partir da próxima partida.")),
       h("div",{class:"box"},h("h2",{},"Aparência"),"Tema",sel("tema",[["claro","Claro"],["escuro","Escuro"],["sistema","Do sistema"]]),"Tamanho da letra",sel("letra",[[14,"Pequena"],[16,"Média"],[19,"Grande"],[22,"Enorme"]]),liga("som","Som"),liga("acesa","Manter a tela acesa"),liga("zoom","Aproximar o tabuleiro na vez do jogador"),"Tempo do tabuleiro inteiro entre as vezes",sel("pausa",[[3,"3 segundos"],[6,"6 segundos"],[10,"10 segundos"],[15,"15 segundos"]]),"Velocidade dos bots (tempo entre jogadas)",sel("bot",[[2,"Rápido (2 s)"],[3.5,"Normal (3,5 s)"],[5,"Devagar (5 s)"]])),
       h("div",{class:"box"},h("h2",{},"Vitórias e estatísticas"),h("p",{},"Zera partidas, vitórias e recordes de todos os jogadores."),bt("Zerar estatísticas",async()=>{if(!confirm("Zerar as estatísticas de todos os jogadores?"))return;await fb.update(Object.fromEntries(Object.keys(players).map(u=>["players/"+u+"/stats",null])));aviso("Estatísticas zeradas.")},{class:"sec"})),h("div",{class:"box"},h("h2",{},"Backup"),bt("Exportar",exportar),h("label",{},"Importar",h("input",{type:"file",accept:".json",onchange:importar}))),
       h("div",{class:"box"},h("h2",{},`Cartas (${Object.keys(cartas).length})`),bt("+ Nova carta",()=>fb.push("cartas",{tipo:"sorte",efeito:"receber",valor:50000,texto:"Nova carta",ativa:true}).then(render)),Object.entries(cartas).map(([i,c])=>editor(i,c))));
@@ -253,6 +254,7 @@ export async function tablet(raiz,fb){
         vistos.add(id);
         fb.del(`pedidos/${uid}/${id}`).catch(e=>aviso(e.message));
         if(!s)continue;
+        if(q.tipo==="pensando"){if(s.bp&&s.ofertas?.[uid])s.bp.t=Date.now();continue} // o jogador está montando uma contraproposta: o bot espera
         if(q.tipo==="confirma"){if(s.desfazer&&antes&&s.j[uid]&&uid!==M.atual(s))jogar(()=>{s=M.arrumar(JSON.parse(antes));antes=null},false)}
         else jogar(()=>M.pedido(s,uid,q,cartas));
       }

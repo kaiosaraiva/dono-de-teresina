@@ -132,3 +132,7 @@ input.errado{outline:3px solid #dc2626;background:#fee2e2;color:#7f1d1d}
 .degrau .bloco{width:100%;display:flex;align-items:flex-start;justify-content:center;font-size:2.2rem;border-radius:10px 10px 0 0;background:linear-gradient(#f5c84288,#b8861d66)}
 .degrau.d1 .bloco{height:140px}.degrau.d2 .bloco{height:100px;background:linear-gradient(#cbd5e188,#64748b66)}.degrau.d3 .bloco{height:70px;background:linear-gradient(#d9a06b88,#8a5a2e66)}
 .resto{text-align:center}
+/* 1.9.1 */
+.saldo{position:relative}
+.olho{position:absolute;right:0;top:50%;transform:translateY(-50%);width:auto;padding:.3rem .5rem;background:transparent;border:0;font-size:1.3rem;box-shadow:none}
+.degrau small{text-align:center;font-size:.75rem;opacity:.85}

@@ -6,7 +6,7 @@ export const custoResgate=i=>Math.round(CASAS[i].hip*1.2);
 const grupo=i=>CASAS.map((c,j)=>[c,j]).filter(([c])=>c.cor===CASAS[i].cor).map(x=>x[1]);
 const exigir=(ok,msg)=>{if(!ok)throw new Error(msg)};
 
-export const PADRAO={inicial:INICIAL,salario:SALARIO,fianca:FIANCA};
+export const PADRAO={inicial:INICIAL,salario:SALARIO,fianca:FIANCA,propostas:3};
 export function nova(lista,regras={}){ // [{uid,nome,pino}]
   const r={...PADRAO,...regras};
   const s={id:Date.now(),n:0,av:0,anuncio:null,regras:r,ordem:lista.map(j=>j.uid),vez:0,fase:"rolar",duplas:0,extra:false,dados:[0,0],msg:"Boa partida!",j:{},props:{},dividas:[],ofertas:{},monte:[],carta:null,fim:null};
@@ -117,7 +117,7 @@ export function encerrar(s){
   if(s.extra&&!s.j[atual(s)].preso){s.extra=false;s.fase="rolar";return s}
   s.duplas=0;s.extra=false;s.fase="rolar";
   do s.vez=(s.vez+1)%s.ordem.length;while(s.j[s.ordem[s.vez]].fora);
-  s.msg="Vez de "+s.j[atual(s)].nome+".";
+  s.msg="Vez de "+s.j[atual(s)].nome+".";s.j[atual(s)].prop=0;
   return s;
 }
 // um toque só: na dupla, encerra a jogada e já rola de novo
@@ -149,7 +149,7 @@ export function desistir(s,uid){
   s.dividas=s.dividas.filter(d=>d.de!==uid).map(d=>d.para===uid?{...d,para:""}:d);
   s.ofertas={};
   if(s.ordem.filter(u=>!s.j[u].fora).length<2){terminar(s);return s}
-  if(eraVez){s.fase="agir";s.extra=false;s.duplas=0;s.carta=null;do s.vez=(s.vez+1)%s.ordem.length;while(s.j[s.ordem[s.vez]].fora);s.fase="rolar"}
+  if(eraVez){s.fase="agir";s.extra=false;s.duplas=0;s.carta=null;do s.vez=(s.vez+1)%s.ordem.length;while(s.j[s.ordem[s.vez]].fora);s.fase="rolar";s.j[atual(s)].prop=0}
   s.msg=p.nome+" saiu da partida.";
   return s;
 }
@@ -212,6 +212,7 @@ export function pedido(s,uid,q,cartas){
       mover(s,uid,-v,"Pix para "+o.nome);mover(s,q.para,v,"Pix de "+p.nome);anunciar(s,"💸 "+p.nome+" fez um Pix de "+fmt(v)+" para "+o.nome);break}
     case"propor":{
       const o=s.j[q.para];exigir(vez,"Só na sua vez.");exigir(o&&!o.fora&&q.para!==uid,"Escolha o outro jogador.");
+      const lim=s.regras?.propostas??3;exigir(lim>=99||(p.prop||0)<lim,"Suas propostas desta vez acabaram ("+lim+").");p.prop=(p.prop||0)+1;
       s.ofertas={[q.para]:{de:uid,dou:q.dou||[],quero:q.quero||[],pago:Math.max(0,Math.floor(Number(q.pago)||0)),peco:Math.max(0,Math.floor(Number(q.peco)||0)),hc:q.hc?1:0}};
       s.msg=p.nome+" fez uma proposta a "+o.nome+".";break}
     case"responder":{
@@ -226,7 +227,7 @@ export function pedido(s,uid,q,cartas){
       if(f.peco){mover(s,uid,-f.peco,"Negócio com "+a.nome);mover(s,f.de,f.peco,"Negócio com "+p.nome)}
       a.habeas-=f.hc;p.habeas+=f.hc;s.msg="Negócio fechado!";anunciar(s,"🤝 Negócio fechado entre "+a.nome+" e "+p.nome);break}
     case"contrapropor":{ // fecha a proposta recebida e devolve outra ao autor dela
-      const f=s.ofertas[uid];exigir(f,"Não há proposta.");const o=s.j[f.de];exigir(o&&!o.fora,"O autor da proposta saiu.");
+      const f=s.ofertas[uid];exigir(f,"Não há proposta.");exigir(!f.contra,"Não dá para contrapropor uma contraproposta: aceite ou recuse.");const o=s.j[f.de];exigir(o&&!o.fora,"O autor da proposta saiu.");
       s.rn=(s.rn||0)+1;s.resultado={n:s.rn,de:f.de,nome:p.nome,ok:false,contra:true};
       s.ofertas={[f.de]:{de:uid,dou:q.dou||[],quero:q.quero||[],pago:Math.max(0,Math.floor(Number(q.pago)||0)),peco:Math.max(0,Math.floor(Number(q.peco)||0)),hc:q.hc?1:0,contra:true}};
       s.msg=p.nome+" fez uma contraproposta a "+o.nome+".";break}

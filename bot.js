@@ -88,7 +88,7 @@ export function proxima(s,cartas,agora=Date.now(),rnd=Math.random){
   for(const i of minhas(s,u))if(s.props[i].hip&&p.saldo>M.custoResgate(i)+res&&tentar(s,u,{tipo:"resgatar",i},cartas))return {f:x=>M.pedido(x,u,{tipo:"resgatar",i})};
   // proposta rara: só para completar um grupo dele, pagando mais do que vale
   if(s.bp?.n===s.n){
-    if(Object.keys(s.ofertas).length&&agora-s.bp.t<30000)return {nop:true};
+    if(Object.keys(s.ofertas).length&&agora-s.bp.t<60000&&agora-(s.bp.t0||s.bp.t)<300000)return {nop:true}; // espera 60 s (renovados enquanto o outro monta a contraproposta), no máximo 5 min
   }else{
     if(decidido.n!==s.n)decidido={n:s.n,vai:rnd()<(p.saldo<(s.regras?.inicial??1500)*.15?.3:.18)};
     if(decidido.vai){
@@ -97,7 +97,7 @@ export function proxima(s,cartas,agora=Date.now(),rnd=Math.random){
         if((CASAS[i].t!=="rua")||o===u||s.j[o]?.bot||s.j[o]?.fora||s.props[i].hip)continue;
         if(!completa(s,u,i)||p.saldo-pago<res)continue;
         const q={tipo:"propor",para:o,dou:[],quero:[i],pago,peco:0,hc:false};
-        if(tentar(s,u,q,cartas))return {f:x=>{M.pedido(x,u,q);x.bp={n:s.n,t:Date.now()}}};
+        if(tentar(s,u,q,cartas))return {f:x=>{M.pedido(x,u,q);x.bp={n:s.n,t:Date.now(),t0:Date.now()}}};
       }
       // venda: cobra caro de quem completaria um grupo; apertado de dinheiro, também se desfaz de uma rua solta
       const apertoB=p.saldo<(s.regras?.inicial??1500)*.15,ini=s.regras?.inicial??1500;
@@ -110,7 +110,7 @@ export function proxima(s,cartas,agora=Date.now(),rnd=Math.random){
         const peco=Math.round(preco(i)*(comp?(apertoB?1.6:2):1.3)/5)*5;
         if(s.j[alvo].saldo<peco)continue;
         const q={tipo:"propor",para:alvo,dou:[i],quero:[],pago:0,peco,hc:false};
-        if(tentar(s,u,q,cartas))return {f:x=>{M.pedido(x,u,q);x.bp={n:s.n,t:Date.now()}}};
+        if(tentar(s,u,q,cartas))return {f:x=>{M.pedido(x,u,q);x.bp={n:s.n,t:Date.now(),t0:Date.now()}}};
       }
       decidido.vai=false;
     }
