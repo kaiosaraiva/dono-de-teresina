@@ -12,27 +12,41 @@ function tentar(s,uid,q,cartas){
 const minhas=(s,u)=>Object.keys(s.props).filter(i=>s.props[i].dono===u);
 const completa=(s,u,i,extra=[])=>grupo(i).length>0&&grupo(i).every(k=>k===String(i)||dono(s,k)===u||extra.includes(k));
 
-// avalia uma proposta: aceita o que sai no lucro, recusa o que sai no prejuízo, perto do equilíbrio decide na sorte
-export function julgar(s,u,f,rnd=Math.random){
+// avalia uma proposta: devolve a razão entre o que ele recebe e o que entrega, e o limite que exige
+function analise(s,u,f){
   const dou=(f.dou||[]).map(String),quero=(f.quero||[]).map(String);
   const p=s.j[u],ini=s.regras?.inicial??1500,devendo=s.dividas.some(d=>d.de===u);
   // quanto o bot precisa de dinheiro: apertado = flexível, folgado = firme
   const aperto=devendo||p.saldo<ini*.15?1:p.saldo>ini*.8?-1:0;
   // empresas valem mais que o preço (folgado 1,7× · normal 1,4× · apertado 1,2×); hipotecada vale menos (desconta o resgate)
-  const mult=aperto>0?1.2:aperto<0?1.7:1.4;
+  const mult=aperto>0?1.2:aperto<0?1.7:1.4,emp=quero.some(i=>CASAS[i].t==="emp");
   const valor=i=>preco(i)*(CASAS[i].t==="emp"?mult:1)-(s.props[i]?.hip?M.custoResgate(i):0);
-  let recebe=dou.reduce((t,i)=>t+valor(i),0)+(f.pago||0)*(aperto>0&&!quero.some(i=>CASAS[i].t==="emp")?1.3:1)+(f.hc?40:0);
+  const fator=aperto>0&&!emp?1.3:1;
+  let recebe=dou.reduce((t,i)=>t+valor(i),0)+(f.pago||0)*fator+(f.hc?40:0);
   let entrega=quero.reduce((t,i)=>t+valor(i),0)+(f.peco||0);
   for(const i of dou)if(completa(s,u,i,dou))recebe+=.6*preco(i);
   for(const i of quero){
     if(grupo(i).length&&grupo(i).every(k=>dono(s,k)===u))entrega+=1.0*preco(i); // desmancha grupo dele
     if(grupo(i).length&&grupo(i).every(k=>k===i||dono(s,k)===f.de||dou.includes(k)))entrega+=.4*preco(i); // completa o do outro
   }
-  if(!entrega)return recebe>0;
-  const r=recebe/entrega;
-  if(quero.some(i=>CASAS[i].t==="emp"))return r>=1; // com empresa dele na jogada: ou paga o valor, ou ele nega
-  const lim=aperto>0?.85:aperto<0?1.25:1.05; // apertado 0,85 · normal 1,05 · folgado 1,25
-  return r>=lim?true:r<lim-.3?false:rnd()<(r-lim+.3)/.3;
+  const lim=emp?1:aperto>0?.85:aperto<0?1.25:1.05; // apertado 0,85 · normal 1,05 · folgado 1,25
+  return {recebe,entrega,emp,lim,fator,r:entrega?recebe/entrega:9};
+}
+function decidir(a,rnd){
+  if(a.r>=9)return a.recebe>0;
+  if(a.emp)return a.r>=a.lim; // com empresa dele na jogada: ou paga o valor, ou ele nega
+  return a.r>=a.lim?true:a.r<a.lim-.3?false:rnd()<(a.r-a.lim+.3)/.3;
+}
+export function julgar(s,u,f,rnd=Math.random){return decidir(analise(s,u,f),rnd)}
+// quando a oferta ficou perto, ele devolve uma contraproposta pedindo a diferença em dinheiro
+function contra(s,u,f,cartas,rnd){
+  const a=analise(s,u,f);
+  if(f.contra||f.hc||a.r>=9||decidir(a,rnd)||a.r<a.lim-.45)return null;
+  const falta=a.lim*a.entrega-a.recebe;if(falta<=0||falta>a.entrega*.5)return null;
+  const extra=Math.ceil(falta/a.fator/5)*5,liq=(f.pago||0)-(f.peco||0)+extra;
+  const q={tipo:"contrapropor",dou:f.quero||[],quero:f.dou||[],pago:liq<0?-liq:0,peco:liq>0?liq:0,hc:false};
+  if(q.pago>s.j[u].saldo||q.peco>(s.j[f.de]?.saldo??0))return null;
+  return tentar(s,u,q,cartas)?q:null;
 }
 
 function dinheiro(s,u,d,cartas){
@@ -49,7 +63,10 @@ export function proxima(s,cartas,agora=Date.now(),rnd=Math.random){
   for(const u of bots){const d=s.dividas.find(x=>x.de===u);if(d)return dinheiro(s,u,d,cartas)}
   for(const u of bots){
     const f=s.ofertas[u];
-    if(f){const ok=julgar(s,u,f,rnd)&&tentar(s,u,{tipo:"responder",aceito:true},cartas);return {f:x=>M.pedido(x,u,{tipo:"responder",aceito:ok})}}
+    if(f){
+      const ok=julgar(s,u,f,rnd)&&tentar(s,u,{tipo:"responder",aceito:true},cartas);
+      const q=ok?null:contra(s,u,f,cartas,rnd);
+      return {f:x=>M.pedido(x,u,q||{tipo:"responder",aceito:ok})}}
   }
   const u=M.atual(s);
   if(!s.j[u].bot||s.dividas.length)return null;
@@ -73,13 +90,26 @@ export function proxima(s,cartas,agora=Date.now(),rnd=Math.random){
   if(s.bp?.n===s.n){
     if(Object.keys(s.ofertas).length&&agora-s.bp.t<30000)return {nop:true};
   }else{
-    if(decidido.n!==s.n)decidido={n:s.n,vai:rnd()<.18};
+    if(decidido.n!==s.n)decidido={n:s.n,vai:rnd()<(p.saldo<(s.regras?.inicial??1500)*.15?.3:.18)};
     if(decidido.vai){
       for(const i of Object.keys(s.props)){
         const o=dono(s,i),pago=Math.round(preco(i)*1.4);
         if((CASAS[i].t!=="rua")||o===u||s.j[o]?.bot||s.j[o]?.fora||s.props[i].hip)continue;
         if(!completa(s,u,i)||p.saldo-pago<res)continue;
         const q={tipo:"propor",para:o,dou:[],quero:[i],pago,peco:0,hc:false};
+        if(tentar(s,u,q,cartas))return {f:x=>{M.pedido(x,u,q);x.bp={n:s.n,t:Date.now()}}};
+      }
+      // venda: cobra caro de quem completaria um grupo; apertado de dinheiro, também se desfaz de uma rua solta
+      const apertoB=p.saldo<(s.regras?.inicial??1500)*.15,ini=s.regras?.inicial??1500;
+      for(const i of minhas(s,u).sort(()=>rnd()-.5)){
+        const k=CASAS[i];if(k.t!=="rua"||s.props[i].hip||(s.props[i].casas||0)||completa(s,u,i))continue;
+        const humanos=s.ordem.filter(h=>!s.j[h].bot&&!s.j[h].fora);
+        const comp=humanos.find(h=>grupo(i).length&&grupo(i).every(g=>g===i||dono(s,g)===h));
+        const alvo=comp||(apertoB?humanos[Math.floor(rnd()*humanos.length)]:null);
+        if(!alvo)continue;
+        const peco=Math.round(preco(i)*(comp?(apertoB?1.6:2):1.3)/5)*5;
+        if(s.j[alvo].saldo<peco)continue;
+        const q={tipo:"propor",para:alvo,dou:[i],quero:[],pago:0,peco,hc:false};
         if(tentar(s,u,q,cartas))return {f:x=>{M.pedido(x,u,q);x.bp={n:s.n,t:Date.now()}}};
       }
       decidido.vai=false;

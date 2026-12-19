@@ -9,7 +9,7 @@ const exigir=(ok,msg)=>{if(!ok)throw new Error(msg)};
 export const PADRAO={inicial:INICIAL,salario:SALARIO,fianca:FIANCA};
 export function nova(lista,regras={}){ // [{uid,nome,pino}]
   const r={...PADRAO,...regras};
-  const s={n:0,av:0,anuncio:null,regras:r,ordem:lista.map(j=>j.uid),vez:0,fase:"rolar",duplas:0,extra:false,dados:[0,0],msg:"Boa partida!",j:{},props:{},dividas:[],ofertas:{},monte:[],carta:null,fim:null};
+  const s={id:Date.now(),n:0,av:0,anuncio:null,regras:r,ordem:lista.map(j=>j.uid),vez:0,fase:"rolar",duplas:0,extra:false,dados:[0,0],msg:"Boa partida!",j:{},props:{},dividas:[],ofertas:{},monte:[],carta:null,fim:null};
   for(const j of lista)s.j[j.uid]={nome:j.nome,pino:j.pino,bot:!!j.bot,saldo:r.inicial,pos:0,preso:false,tent:0,habeas:0,fora:false,hist:[]};
   return s;
 }
@@ -128,8 +128,17 @@ export function jogarDados(s,cartas,rnd=Math.random){
 export function patrimonio(s,uid){
   return Object.entries(s.props).filter(([,p])=>p.dono===uid).reduce((t,[i,p])=>t+CASAS[i].preco-(p.hip?CASAS[i].hip:0)+(p.casas||0)*(CASAS[i].casa||0),0);
 }
+// guarda os recordes de cada jogador durante a partida (para as estatísticas)
+export function anotar(s){
+  for(const u of s.ordem){const p=s.j[u];if(!p||p.fora)continue;
+    const mine=Object.entries(s.props).filter(([,x])=>x.dono===u);
+    p.pico=Math.max(p.pico||0,p.saldo+patrimonio(s,u));
+    p.nProps=Math.max(p.nProps||0,mine.length);
+    p.nEmp=Math.max(p.nEmp||0,mine.filter(([i])=>CASAS[i].t==="emp").length)}
+}
 function terminar(s,falido){
   s.fim=s.ordem.filter(u=>!s.j[u].fora&&u!==falido).map(u=>({uid:u,nome:s.j[u].nome,saldo:s.j[u].saldo,bens:patrimonio(s,u),total:s.j[u].saldo+patrimonio(s,u)})).sort((a,b)=>b.total-a.total);
+  s.fim.push(...s.ordem.filter(u=>s.j[u].fora||u===falido).map(u=>({uid:u,nome:s.j[u].nome,saldo:0,bens:0,total:0,fora:true})));
   s.msg="Fim de jogo! "+(s.fim[0]?s.fim[0].nome+" venceu.":"");s.dividas=[];s.ofertas={};
 }
 export function desistir(s,uid){
@@ -194,7 +203,11 @@ export function pedido(s,uid,q,cartas){
       exigir(vez,"Só na sua vez.");const pr=minha(i),v=custoResgate(i);exigir(pr.hip,"Não está hipotecada.");exigir(p.saldo>=v,"Saldo insuficiente.");
       pr.hip=false;mover(s,uid,-v,"Resgate: "+CASAS[i].n);break}
     case"transferir":{
-      const v=Math.floor(Number(q.v)),o=s.j[q.para];
+      const v=Math.floor(Number(q.v)),o=s.j[q.para],d=s.dividas.find(x=>x.de===uid);
+      if(d){ // o Pix certo quita a dívida
+        exigir((q.para==="banco"?"":q.para)===(d.para||""),"Destinatário errado: confira para quem é o pagamento.");
+        exigir(v===d.v,"Valor errado: o pagamento é de "+fmt(d.v)+".");exigir(p.saldo>=v,"Saldo insuficiente: venda ou hipoteque.");
+        s.dividas.splice(s.dividas.indexOf(d),1);cobrar(s,uid,d.para,d.v,d.motivo);break}
       exigir(vez,"Só na sua vez.");exigir(o&&!o.fora&&q.para!==uid&&v>0&&v<=p.saldo,"Confira o valor e o jogador.");
       mover(s,uid,-v,"Pix para "+o.nome);mover(s,q.para,v,"Pix de "+p.nome);anunciar(s,"💸 "+p.nome+" fez um Pix de "+fmt(v)+" para "+o.nome);break}
     case"propor":{
@@ -203,6 +216,7 @@ export function pedido(s,uid,q,cartas){
       s.msg=p.nome+" fez uma proposta a "+o.nome+".";break}
     case"responder":{
       const f=s.ofertas[uid];exigir(f,"Não há proposta.");delete s.ofertas[uid];
+      s.rn=(s.rn||0)+1;s.resultado={n:s.rn,de:f.de,nome:p.nome,ok:!!q.aceito};
       if(!q.aceito){s.msg=p.nome+" recusou a proposta.";break}
       const a=s.j[f.de],dou=f.dou||[],quero=f.quero||[];
       for(const [lista,dono] of [[dou,f.de],[quero,uid]])for(const k of lista){exigir(s.props[k]?.dono===dono,"Proposta inválida: "+CASAS[k].n+" não é de quem deveria.");semCasas(Number(k))}
@@ -211,6 +225,11 @@ export function pedido(s,uid,q,cartas){
       if(f.pago){mover(s,f.de,-f.pago,"Negócio com "+p.nome);mover(s,uid,f.pago,"Negócio com "+a.nome)}
       if(f.peco){mover(s,uid,-f.peco,"Negócio com "+a.nome);mover(s,f.de,f.peco,"Negócio com "+p.nome)}
       a.habeas-=f.hc;p.habeas+=f.hc;s.msg="Negócio fechado!";anunciar(s,"🤝 Negócio fechado entre "+a.nome+" e "+p.nome);break}
+    case"contrapropor":{ // fecha a proposta recebida e devolve outra ao autor dela
+      const f=s.ofertas[uid];exigir(f,"Não há proposta.");const o=s.j[f.de];exigir(o&&!o.fora,"O autor da proposta saiu.");
+      s.rn=(s.rn||0)+1;s.resultado={n:s.rn,de:f.de,nome:p.nome,ok:false,contra:true};
+      s.ofertas={[f.de]:{de:uid,dou:q.dou||[],quero:q.quero||[],pago:Math.max(0,Math.floor(Number(q.pago)||0)),peco:Math.max(0,Math.floor(Number(q.peco)||0)),hc:q.hc?1:0,contra:true}};
+      s.msg=p.nome+" fez uma contraproposta a "+o.nome+".";break}
     default:throw new Error("Pedido desconhecido.");
   }
   return s;

@@ -9,7 +9,7 @@ export function h(tag,at={},...filhos){
   return e;
 }
 let t;
-export function aviso(m){const a=document.getElementById("aviso");a.textContent=m;clearTimeout(t);if(m)t=setTimeout(()=>a.textContent="",5000)}
+export function aviso(m,tipo){const a=document.getElementById("aviso");a.dataset.t=tipo||"";a.textContent=m;clearTimeout(t);if(m)t=setTimeout(()=>a.textContent="",5000)}
 export function prefs(){try{return {tema:"escuro",letra:16,som:true,acesa:true,zoom:true,pausa:6,bot:3.5,...JSON.parse(localStorage.getItem("prefs"))}}catch{return {tema:"escuro",letra:16,som:true,acesa:true,zoom:true,pausa:6,bot:3.5}}}
 export function salvarPrefs(p){try{localStorage.setItem("prefs",JSON.stringify(p))}catch{}aplicar(p)}
 export function aplicar(p=prefs()){document.documentElement.dataset.tema=p.tema;document.documentElement.style.setProperty("--f",p.letra+"px")}
