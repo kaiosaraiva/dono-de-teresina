@@ -1,5 +1,6 @@
 import {CASAS,pino} from "./dados.js";
 import {cartaNaTela,suaVez,limparTela} from "./efeitos.js";
+import {CONQ} from "./conquistas.js";
 import {fmt,custoResgate,limpo} from "./motor.js";
 import {h,aviso,bipe,prefs} from "./util.js";
 import {cartao} from "./carta.js";
@@ -22,7 +23,10 @@ export function celular(raiz,fb,uid){
   const estat=()=>{const e=perfil?.stats||{},jg=e.jogos||0,v=e.vitorias||0;
     const li=(t,x)=>h("p",{class:"lanc"},h("span",{},t),h("b",{},x));
     return h("div",{class:"box"},h("h3",{},"📊 Suas estatísticas"),li("Partidas jogadas",jg),li("Vitórias","🏆 "+v),li("Aproveitamento",jg?Math.round(100*v/jg)+"%":"—"),li("Melhor sequência de vitórias",e.melhorSeq||0),
-      li("Maior patrimônio em uma partida",e.picoMax?fmt(e.picoMax):"—"),li("Mais propriedades de uma vez",e.maxProps||0),li("Mais empresas de uma vez",e.maxEmp||0),li("Falências ou desistências",e.falencias||0))};
+      li("Maior patrimônio em uma partida",e.picoMax?fmt(e.picoMax):"—"),li("Mais propriedades de uma vez",e.maxProps||0),li("Mais empresas de uma vez",e.maxEmp||0),li("Falências ou desistências",e.falencias||0),conquistas(e))};
+  const conquistas=e=>{const got=CONQ.filter(c=>e.conq?.[c.id]||c.ok(e)).length;
+    return h("div",{class:"conqs"},h("h3",{},"🏅 Conquistas ("+got+"/"+CONQ.length+")"),CONQ.map(c=>{const d=e.conq?.[c.id],on=!!d||c.ok(e);
+      return h("div",{class:"conq"+(on?" on":"")},h("span",{class:"ic"},on?c.ic:"🔒"),h("div",{},h("b",{},c.nome),h("small",{},c.desc),d?h("small",{class:"data"},"Desde "+new Date(d).toLocaleDateString("pt-BR")):null))}))};
   function render(){
     if(document.activeElement?.closest?.(".cel form")){pendente=true;return}
     pendente=false; // não apaga o que está sendo digitado
@@ -43,7 +47,7 @@ export function celular(raiz,fb,uid){
         c.fase==="rolar"?jogada("rolar","🎲 Jogar os dados",!!pub.devendo):c.fase==="carta"?h("p",{},"🃏 Toque na tela para virar a carta."):c.fase==="agir"?(pub.extra?jogada("rolar","🎲 Dupla! Jogar os dados",!!pub.devendo):jogada("encerrar","Encerrar a vez",!!pub.devendo)):null,
         pub.devendo?h("small",{},"Aguardando pagamento."):null));
     }
-    if(pub.fim)el.append(h("div",{class:"box"},h("h2",{},"Fim de jogo"),pub.fim.map((r,i)=>h("p",{},r.fora?`${r.nome}: saiu da partida`:`${["🥇","🥈","🥉"][i]||i+1+"º"} ${r.nome}: ${fmt(r.total)} (saldo ${fmt(r.saldo)} + bens ${fmt(r.bens)})`))));
+    if(pub.fim)el.append(h("div",{class:"box"},h("h2",{},"Fim de jogo"),(pub.conqNovas||[]).map(x=>h("p",{class:"conqnovas"},"🏅 "+x.nome+" desbloqueou: "+x.c.join(", "))),pub.fim.map((r,i)=>h("p",{},r.fora?`${r.nome}: saiu da partida`:`${["🥇","🥈","🥉"][i]||i+1+"º"} ${r.nome}: ${fmt(r.total)} (saldo ${fmt(r.saldo)} + bens ${fmt(r.bens)})`))));
     if(pub.desfazer&&!vez)el.append(h("div",{class:"box"},h("p",{},"Desfazer a última jogada no tablet?"),bt("Confirmar",{tipo:"confirma"})));
     if(div&&!tinhaDiv)aba="pix"; // dívida nova: leva direto para a aba Pix
     tinhaDiv=!!div;
@@ -121,7 +125,7 @@ export function celular(raiz,fb,uid){
         h("h3",{},"Propor negócio"),h("small",{},"Propostas nesta vez: "+(c.prop||0)+" de "+((c.propMax??3)>=99?"∞":(c.propMax??3))),"Com quem",com,h("h3",{},"Eu entrego"),lista(dou),c.habeas?h("label",{},hc,"Meu Habeas Corpus"):null,pago,h("h3",{},"Eu quero"),h("small",{},"Pergunte na mesa quem é o dono."),h("details",{},h("summary",{},"Escolher propriedades"),lista(quero)),peco,h("button",{class:"largo"},"Enviar proposta")));
     }else paginas.negocios.append(soNaVez("Trocas, compras e vendas"));
     if(botsPub.length)paginas.negocios.append(...botsPub.map(b=>{const ps=Object.entries(limpo(b.props));
-      return h("div",{class:"box"},h("h3",{},"🤖 "+b.nome.replace(" 🤖","")),ps.length?ps.map(([i,x])=>h("div",{},h("button",{class:"linha-bot",style:"--c:"+(CASAS[i].cor||"#27408b"),onclick:()=>{vendo=vendo===i?null:i;render()}},h("span",{},CASAS[i].n),h("small",{},(x.hip?"hipotecada":"")+(x.casas?(x.hip?" · ":"")+(x.casas>=5?"hotel":x.casas+(x.casas>1?" casas":" casa")):""))),vendo===i?h("div",{class:"slot"},cartao(i)):null)):h("p",{},"Ainda sem propriedades."))}));
+      return h("div",{class:"box"},h("h3",{},"🤖 "+b.nome.replace(" 🤖",""),h("small",{class:"nivel"}," · "+({facil:"fácil",medio:"médio",dificil:"difícil"}[b.nivel]||"médio"))),ps.length?ps.map(([i,x])=>h("div",{},h("button",{class:"linha-bot",style:"--c:"+(CASAS[i].cor||"#27408b"),onclick:()=>{vendo=vendo===i?null:i;render()}},h("span",{},CASAS[i].n),h("small",{},(x.hip?"hipotecada":"")+(x.casas?(x.hip?" · ":"")+(x.casas>=5?"hotel":x.casas+(x.casas>1?" casas":" casa")):""))),vendo===i?h("div",{class:"slot"},cartao(i)):null)):h("p",{},"Ainda sem propriedades."))}));
     const abas=h("nav",{class:"abas"},[["inicio","🏠","Início"],["ativos","🃏","Ativos"],["pix","💸","Pix"],["negocios","🤝","Negócios"],["perfil","📊","Perfil"]].map(([k,ic,t])=>h("button",{class:(aba===k?"ativa":"")+(k==="pix"&&div?" pulsa":""),onclick:()=>{aba=k;document.activeElement.blur();pendente=false;render()}},h("span",{},ic),t)));
     el.append(paginas[aba],abas);
     const abertos=[...raiz.querySelectorAll("details[open]>summary")].map(x=>x.textContent);

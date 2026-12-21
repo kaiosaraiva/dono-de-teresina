@@ -10,7 +10,7 @@ export const PADRAO={inicial:INICIAL,salario:SALARIO,fianca:FIANCA,propostas:3};
 export function nova(lista,regras={}){ // [{uid,nome,pino}]
   const r={...PADRAO,...regras};
   const s={id:Date.now(),n:0,av:0,anuncio:null,regras:r,ordem:lista.map(j=>j.uid),vez:0,fase:"rolar",duplas:0,extra:false,dados:[0,0],msg:"Boa partida!",j:{},props:{},dividas:[],ofertas:{},monte:[],carta:null,fim:null};
-  for(const j of lista)s.j[j.uid]={nome:j.nome,pino:j.pino,bot:!!j.bot,saldo:r.inicial,pos:0,preso:false,tent:0,habeas:0,fora:false,hist:[]};
+  for(const j of lista)s.j[j.uid]={nome:j.nome,pino:j.pino,bot:!!j.bot,nivel:j.bot?(j.nivel||"medio"):undefined,saldo:r.inicial,pos:0,preso:false,tent:0,habeas:0,fora:false,hist:[]};
   return s;
 }
 export const limpo=o=>Object.fromEntries(Object.entries(o||{}).filter(([,v])=>v));
@@ -38,6 +38,7 @@ const salario=s=>s.regras?.salario??SALARIO;
 function cobrar(s,de,para,v,motivo,confirmar){
   if(!confirmar&&s.j[de].saldo>=v){
     mover(s,de,-v,motivo);if(para)mover(s,para,v,motivo);
+    if(para&&/^Aluguel/.test(motivo)){const r=s.j[para];r.maxAl=Math.max(r.maxAl||0,v)}
     anunciar(s,s.j[de].nome+" pagou "+fmt(v)+(para?" a "+s.j[para].nome:" ao banco")+" · "+motivo);
   }
   else s.dividas.push({de,para:para||"",v,motivo});
@@ -187,18 +188,18 @@ export function pedido(s,uid,q,cartas){
       p.preso=false;p.tent=0;mover(s,uid,-v,"Fiança");s.msg=p.nome+" pagou a fiança e saiu da Cadeia.";anunciar(s,"🔓 "+s.msg);break}
     case"habeas":
       exigir(vez&&p.preso&&p.habeas>0&&s.fase==="rolar","Não dá para usar agora.");
-      p.habeas--;p.preso=false;s.msg=p.nome+" usou o Habeas Corpus.";break;
+      p.habeas--;p.habUsos=(p.habUsos||0)+1;p.preso=false;s.msg=p.nome+" usou o Habeas Corpus.";break;
     case"construir":{
       exigir(vez,"Só na sua vez.");const pr=minha(i),c=CASAS[i];
       exigir(c.t==="rua"&&grupo(i).every(j=>s.props[j]?.dono===uid&&!s.props[j].hip),"Precisa do grupo completo, sem hipoteca.");
       exigir((pr.casas||0)<5,"Já tem hotel.");exigir(p.saldo>=c.casa,"Saldo insuficiente.");
-      mover(s,uid,-c.casa,"Construção: "+c.n);pr.casas=(pr.casas||0)+1;anunciar(s,p.nome+(pr.casas===5?" construiu um hotel em ":" construiu uma casa em ")+c.n);break}
+      mover(s,uid,-c.casa,"Construção: "+c.n);pr.casas=(pr.casas||0)+1;if(pr.casas===5)p.hotel=true;anunciar(s,p.nome+(pr.casas===5?" construiu um hotel em ":" construiu uma casa em ")+c.n);break}
     case"vender":{
       exigir(vez||devendo,"Só na sua vez.");const pr=minha(i);exigir(pr.casas>0,"Não há casas.");
       pr.casas--;mover(s,uid,CASAS[i].casa/2,"Venda de construção");break}
     case"hipotecar":{
       exigir(vez||devendo,"Só na sua vez.");const pr=minha(i);semCasas(i);exigir(!pr.hip,"Já hipotecada.");
-      pr.hip=true;mover(s,uid,CASAS[i].hip,"Hipoteca: "+CASAS[i].n);break}
+      pr.hip=true;p.hipotecou=true;mover(s,uid,CASAS[i].hip,"Hipoteca: "+CASAS[i].n);break}
     case"resgatar":{
       exigir(vez,"Só na sua vez.");const pr=minha(i),v=custoResgate(i);exigir(pr.hip,"Não está hipotecada.");exigir(p.saldo>=v,"Saldo insuficiente.");
       pr.hip=false;mover(s,uid,-v,"Resgate: "+CASAS[i].n);break}
@@ -225,7 +226,7 @@ export function pedido(s,uid,q,cartas){
       dou.forEach(k=>s.props[k].dono=uid);quero.forEach(k=>s.props[k].dono=f.de);
       if(f.pago){mover(s,f.de,-f.pago,"Negócio com "+p.nome);mover(s,uid,f.pago,"Negócio com "+a.nome)}
       if(f.peco){mover(s,uid,-f.peco,"Negócio com "+a.nome);mover(s,f.de,f.peco,"Negócio com "+p.nome)}
-      a.habeas-=f.hc;p.habeas+=f.hc;s.msg="Negócio fechado!";anunciar(s,"🤝 Negócio fechado entre "+a.nome+" e "+p.nome);break}
+      a.habeas-=f.hc;p.habeas+=f.hc;a.neg=(a.neg||0)+1;p.neg=(p.neg||0)+1;s.msg="Negócio fechado!";anunciar(s,"🤝 Negócio fechado entre "+a.nome+" e "+p.nome);break}
     case"contrapropor":{ // fecha a proposta recebida e devolve outra ao autor dela
       const f=s.ofertas[uid];exigir(f,"Não há proposta.");exigir(!f.contra,"Não dá para contrapropor uma contraproposta: aceite ou recuse.");const o=s.j[f.de];exigir(o&&!o.fora,"O autor da proposta saiu.");
       s.rn=(s.rn||0)+1;s.resultado={n:s.rn,de:f.de,nome:p.nome,ok:false,contra:true};

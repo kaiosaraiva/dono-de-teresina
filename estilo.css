@@ -136,3 +136,12 @@ input.errado{outline:3px solid #dc2626;background:#fee2e2;color:#7f1d1d}
 .saldo{position:relative}
 .olho{position:absolute;right:0;top:50%;transform:translateY(-50%);width:auto;padding:.3rem .5rem;background:transparent;border:0;font-size:1.3rem;box-shadow:none}
 .degrau small{text-align:center;font-size:.75rem;opacity:.85}
+/* 2.0 */
+.conqs{margin-top:.8rem}
+.conq{display:flex;gap:10px;align-items:center;padding:.55rem .6rem;margin:.35rem 0;border-radius:10px;background:#ffffff0d;opacity:.5;filter:grayscale(1)}
+.conq.on{opacity:1;filter:none;background:linear-gradient(90deg,#f5c84226,#ffffff0d);border:1px solid #f5c84255}
+.conq .ic{font-size:1.7rem;width:2.2rem;text-align:center}
+.conq small{display:block;opacity:.85}
+.conq .data{opacity:.6;font-size:.72rem}
+.conqnovas p{color:#facc15;font-weight:700;text-align:center;margin:.3rem 0}
+.nivel{font-weight:400;opacity:.7}

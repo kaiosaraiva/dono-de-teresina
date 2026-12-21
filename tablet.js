@@ -3,6 +3,7 @@ import {cartaNaTela,anunciarNaTela,iniciarAnuncios,limparTela} from "./efeitos.j
 import * as M from "./motor.js";
 import {arte} from "./arte.js";
 import * as B from "./bot.js";
+import {CONQ} from "./conquistas.js";
 import {cartao} from "./carta.js";
 import {VERSAO} from "./versao.js";
 import {h,aviso,prefs,salvarPrefs,bipe} from "./util.js";
@@ -18,9 +19,9 @@ export async function tablet(raiz,fb){
   async function salvar(){
     const up={"banco/partida":s};
     if(s){
-      up["publico"]={vez:M.atual(s),msg:s.msg,fim:s.fim,desfazer:s.desfazer||null,vendidas:Object.keys(s.props),dados:s.dados,extra:s.extra,fase:s.fase,n:s.n,devendo:s.dividas.length,resultado:s.resultado||null,
+      up["publico"]={vez:M.atual(s),msg:s.msg,fim:s.fim,desfazer:s.desfazer||null,vendidas:Object.keys(s.props),dados:s.dados,extra:s.extra,fase:s.fase,n:s.n,devendo:s.dividas.length,resultado:s.resultado||null,conqNovas:s.conqNovas||null,
         carta:s.carta?(s.carta.aberta?s.carta:{n:s.carta.n,por:s.carta.por,aberta:false}):null,jogadores:Object.fromEntries(s.ordem.map(u=>[u,{nome:s.j[u].nome,pino:s.j[u].pino,fora:s.j[u].fora,bot:!!s.j[u].bot}])),
-        bots:Object.fromEntries(s.ordem.filter(u=>s.j[u].bot).map(u=>[u,{nome:s.j[u].nome,fora:s.j[u].fora,props:Object.fromEntries(Object.entries(s.props).filter(([,x])=>x.dono===u).map(([i,x])=>[i,{casas:x.casas||0,hip:!!x.hip}]))}]))};
+        bots:Object.fromEntries(s.ordem.filter(u=>s.j[u].bot).map(u=>[u,{nivel:s.j[u].nivel||"medio",nome:s.j[u].nome,fora:s.j[u].fora,props:Object.fromEntries(Object.entries(s.props).filter(([,x])=>x.dono===u).map(([i,x])=>[i,{casas:x.casas||0,hip:!!x.hip}]))}]))};
       for(const u of s.ordem){
         const p=s.j[u];if(p.bot)continue;
         up["carteiras/"+u]={saldo:p.saldo,hist:p.hist,habeas:p.habeas,preso:p.preso,fianca:s.regras?.fianca??M.FIANCA,prop:p.prop||0,propMax:s.regras?.propostas??3,pos:p.pos,fase:s.fase,
@@ -32,13 +33,19 @@ export async function tablet(raiz,fb){
   }
   // ao fim da partida, soma jogos, vitórias e recordes no cadastro de cada jogador de verdade
   function contabilizar(){
-    s.contado=true;const ups={};
+    s.contado=true;const ups={};s.conqNovas=[];
     s.fim.forEach((r,i)=>{
       const p=s.j[r.uid];if(!p||p.bot)return;
       const ant=players[r.uid]?.stats||{};if(ant.ult===s.id)return;
-      const venceu=i===0&&!r.fora,seq=venceu?(ant.seq||0)+1:0;
-      ups["players/"+r.uid+"/stats"]={ult:s.id,jogos:(ant.jogos||0)+1,vitorias:(ant.vitorias||0)+(venceu?1:0),falencias:(ant.falencias||0)+(r.fora?1:0),
-        picoMax:Math.max(ant.picoMax||0,p.pico||0),maxProps:Math.max(ant.maxProps||0,p.nProps||0),maxEmp:Math.max(ant.maxEmp||0,p.nEmp||0),seq,melhorSeq:Math.max(ant.melhorSeq||0,seq)};
+      const venceu=i===0&&!r.fora,seq=venceu?(ant.seq||0)+1:0,seg=s.fim[1];
+      const e={ult:s.id,jogos:(ant.jogos||0)+1,vitorias:(ant.vitorias||0)+(venceu?1:0),falencias:(ant.falencias||0)+(r.fora?1:0),
+        picoMax:Math.max(ant.picoMax||0,p.pico||0),maxProps:Math.max(ant.maxProps||0,p.nProps||0),maxEmp:Math.max(ant.maxEmp||0,p.nEmp||0),seq,melhorSeq:Math.max(ant.melhorSeq||0,seq),
+        hotel:!!(ant.hotel||p.hotel),negocios:(ant.negocios||0)+(p.neg||0),habeas:(ant.habeas||0)+(p.habUsos||0),maiorAl:Math.max(ant.maiorAl||0,p.maxAl||0),
+        semHip:!!(ant.semHip||(venceu&&!p.hipotecou)),dominou:!!(ant.dominou||(venceu&&seg&&!seg.fora&&r.total>=2*seg.total)),conq:{...(ant.conq||{})}};
+      const novas=CONQ.filter(c=>!e.conq[c.id]&&c.ok(e));
+      novas.forEach(c=>e.conq[c.id]=Date.now());
+      if(novas.length)s.conqNovas.push({nome:p.nome,c:novas.map(c=>c.ic+" "+c.nome)});
+      ups["players/"+r.uid+"/stats"]=e;
     });
     if(Object.keys(ups).length)fb.update(ups).catch(()=>{});
   }
@@ -99,6 +106,7 @@ export async function tablet(raiz,fb){
       const vivos=s.fim.filter(r=>!r.fora),medalha=["🥇","🥈","🥉"],ordemPodio=[1,0,2].filter(i=>vivos[i]),resto=s.fim.filter((r,i)=>i>=3||r.fora);
       meio.append(h("h1",{},"🏆 Fim de jogo"),
         h("div",{class:"podio"},ordemPodio.map(i=>{const r=vivos[i];return h("div",{class:"degrau d"+(i+1)},h("span",{html:pino(s.j[r.uid].pino,r.nome)}),h("b",{},r.nome),h("small",{},M.fmt(r.total)),h("small",{},"saldo "+M.fmt(r.saldo)+" + bens "+M.fmt(r.bens)),h("div",{class:"bloco"},medalha[i]))})),
+        (s.conqNovas||[]).length?h("div",{class:"conqnovas"},s.conqNovas.map(x=>h("p",{},"🏅 "+x.nome+" desbloqueou: "+x.c.join(", ")))):null,
         resto.length?h("div",{class:"resto"},resto.map(r=>h("p",{},r.fora?`${r.nome}: saiu da partida`:`${s.fim.indexOf(r)+1}º ${r.nome}: ${M.fmt(r.total)} (saldo ${M.fmt(r.saldo)} + bens ${M.fmt(r.bens)})`))):null,
         bt("Encerrar partida",()=>{s=null;antes=null;tela="inicio";salvar();render()}));
     }else{
@@ -132,16 +140,16 @@ export async function tablet(raiz,fb){
   function novaPartida(){
     const ids=Object.keys(players);
     const linhas=ids.map((u,i)=>{const c=h("input",{type:"checkbox"}),sel=h("select",{},Object.entries(PINOS).map(([k,v])=>h("option",{value:k},v.n)));sel.selectedIndex=i%8;const bola=h("span",{html:pino(sel.value,players[u].nome)});sel.onchange=()=>bola.innerHTML=pino(sel.value,players[u].nome);return {u,c,sel,el:h("div",{class:"item"},h("label",{},c,players[u].nome),h("div",{class:"escolha"},bola,sel))}});
-    const NOMES=["Francisco","José","Maria","Ana"],escolhidos=NOMES.map(n=>({n,c:h("input",{type:"checkbox"})}));
+    const NOMES=["Francisco","José","Maria","Ana"],escolhidos=NOMES.map(n=>({n,c:h("input",{type:"checkbox"}),nv:h("select",{},[["facil","Fácil"],["medio","Médio"],["dificil","Difícil"]].map(([v,t])=>h("option",{value:v},t)))})).map(b=>(b.nv.value="medio",b));
     return h("div",{class:"cel"},voltar(),h("div",{class:"box"},h("h2",{},"Quem vai jogar?"),ids.length?linhas.map(l=>l.el):h("p",{},"Cadastre os jogadores primeiro."),
-      h("h3",{},"🤖 Bots (jogam sozinhos)"),escolhidos.map(b=>h("div",{class:"item"},h("label",{},b.c,b.n+" 🤖"))),
+      h("h3",{},"🤖 Bots (jogam sozinhos)"),escolhidos.map(b=>h("div",{class:"item"},h("label",{},b.c,b.n+" 🤖"),b.nv)),
       h("p",{},"De 2 a 8 jogadores. A ordem de jogo é sorteada."),
       bt("Começar",()=>{const e=linhas.filter(l=>l.c.checked),n=escolhidos.filter(b=>b.c.checked).length;
         if(!e.length)return aviso("Escolha pelo menos 1 jogador de verdade.");
         if(e.length+n<2||e.length+n>8)return aviso("Escolha de 2 a 8 jogadores.");
         if(new Set(e.map(l=>l.sel.value)).size<e.length)return aviso("Cada jogador precisa de um pino de cor diferente.");
         const livres=Object.keys(PINOS).filter(k=>!e.some(l=>l.sel.value===k));
-        const bots=escolhidos.map((b,k)=>[b,k]).filter(([b])=>b.c.checked).map(([b,k],i)=>({uid:"bot-"+(k+1),nome:b.n+" 🤖",pino:livres[i],bot:true}));
+        const bots=escolhidos.map((b,k)=>[b,k]).filter(([b])=>b.c.checked).map(([b,k],i)=>({uid:"bot-"+(k+1),nome:b.n+" 🤖",pino:livres[i],bot:true,nivel:b.nv.value}));
         s=M.nova([...e.map(l=>({uid:l.u,nome:players[l.u].nome,pino:l.sel.value})),...bots].sort(()=>Math.random()-.5),regras);antes=null;tela="mesa";visto={};botErros=0;
         fb.del("pedidos").then(salvar);render()})));
   }
