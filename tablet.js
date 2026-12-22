@@ -19,7 +19,7 @@ export async function tablet(raiz,fb){
   async function salvar(){
     const up={"banco/partida":s};
     if(s){
-      up["publico"]={vez:M.atual(s),msg:s.msg,fim:s.fim,desfazer:s.desfazer||null,vendidas:Object.keys(s.props),dados:s.dados,extra:s.extra,fase:s.fase,n:s.n,devendo:s.dividas.length,resultado:s.resultado||null,conqNovas:s.conqNovas||null,
+      up["publico"]={vez:M.atual(s),msg:s.msg,fim:s.fim,desfazer:s.desfazer||null,vendidas:Object.keys(s.props),dados:s.dados,extra:s.extra,fase:s.fase,n:s.n,devendo:s.dividas.length,resultado:s.resultado||null,conqNovas:s.conqNovas||null,pausada:!!s.pausada,rodada:s.rodada||1,durMs:s.durMs||0,
         carta:s.carta?(s.carta.aberta?s.carta:{n:s.carta.n,por:s.carta.por,aberta:false}):null,jogadores:Object.fromEntries(s.ordem.map(u=>[u,{nome:s.j[u].nome,pino:s.j[u].pino,fora:s.j[u].fora,bot:!!s.j[u].bot}])),
         bots:Object.fromEntries(s.ordem.filter(u=>s.j[u].bot).map(u=>[u,{nivel:s.j[u].nivel||"medio",nome:s.j[u].nome,fora:s.j[u].fora,props:Object.fromEntries(Object.entries(s.props).filter(([,x])=>x.dono===u).map(([i,x])=>[i,{casas:x.casas||0,hip:!!x.hip}]))}]))};
       for(const u of s.ordem){
@@ -50,9 +50,10 @@ export async function tablet(raiz,fb){
     if(Object.keys(ups).length)fb.update(ups).catch(()=>{});
   }
   // uma jogada por vez; só vale se a regra aceitar
-  function jogar(f,desfazivel=true){
+  function jogar(f,desfazivel=true,livre=false){
     return ocupado=ocupado.then(async()=>{
       if(!online)return aviso("Sem internet: jogo pausado.");
+      if(s?.pausada&&!livre)return aviso("Partida pausada.");
       const velho=JSON.stringify(s);
       try{f();M.anotar(s);if(s.fim&&!s.contado)contabilizar();if(desfazivel)antes=velho;s.desfazer=false;bipe();render();await salvar()}
       catch(e){s=M.arrumar(JSON.parse(velho));aviso(e.message);render()}
@@ -104,8 +105,9 @@ export async function tablet(raiz,fb){
     const meio=h("div",{class:"meio"});
     if(s.fim){
       const vivos=s.fim.filter(r=>!r.fora),medalha=["🥇","🥈","🥉"],ordemPodio=[1,0,2].filter(i=>vivos[i]),resto=s.fim.filter((r,i)=>i>=3||r.fora);
-      meio.append(h("h1",{},"🏆 Fim de jogo"),
+      meio.append(h("h1",{},"🏆 Fim de jogo"),h("p",{class:"centro"},"⏱️ "+minutos(s.durMs||0)+" · "+(s.rodada||1)+" rodadas"),
         h("div",{class:"podio"},ordemPodio.map(i=>{const r=vivos[i];return h("div",{class:"degrau d"+(i+1)},h("span",{html:pino(s.j[r.uid].pino,r.nome)}),h("b",{},r.nome),h("small",{},M.fmt(r.total)),h("small",{},"saldo "+M.fmt(r.saldo)+" + bens "+M.fmt(r.bens)),h("div",{class:"bloco"},medalha[i]))})),
+        h("div",{class:"resto"},s.fim.filter(r=>r.bot).map(r=>h("p",{},"🤖 "+r.nome.replace(" 🤖","")+" ("+({facil:"fácil",medio:"médio",dificil:"difícil"}[r.nivel]||"médio")+"): "+r.props+" propriedades · maior aluguel "+M.fmt(r.maxAl)))),
         (s.conqNovas||[]).length?h("div",{class:"conqnovas"},s.conqNovas.map(x=>h("p",{},"🏅 "+x.nome+" desbloqueou: "+x.c.join(", ")))):null,
         resto.length?h("div",{class:"resto"},resto.map(r=>h("p",{},r.fora?`${r.nome}: saiu da partida`:`${s.fim.indexOf(r)+1}º ${r.nome}: ${M.fmt(r.total)} (saldo ${M.fmt(r.saldo)} + bens ${M.fmt(r.bens)})`))):null,
         bt("Encerrar partida",()=>{s=null;antes=null;tela="inicio";salvar();render()}));
@@ -123,7 +125,9 @@ export async function tablet(raiz,fb){
     const lista=h("div",{class:"placar"},s.ordem.map(u=>h("div",{class:(u===uid?"davez ":"")+(s.j[u].fora?"fora":"")},h("span",{html:pino(s.j[u].pino,s.j[u].nome)}),s.j[u].nome)));
     return h("div",{class:"jogo"},
       h("div",{class:"janela"},h("div",{class:"mesa",style:"transform:"+zoomAtual},casas,h("div",{class:"centro-mesa"},h("img",{class:"logo",src:"logo.svg",alt:"Dono de Teresina"})))),
+      s.pausada?h("div",{class:"pausatela"},h("h1",{},"⏸ Partida pausada"),h("p",{},"Os bots estão parados e os celulares foram avisados."),bt("▶ Continuar",()=>jogar(()=>M.pausar(s,false),false,true))):null,
       h("div",{class:"painel"},h("div",{class:"barra"},bt("Menu",()=>{tela="inicio";render()},{class:"sec"}),
+        bt("⏸ Pausar",()=>jogar(()=>M.pausar(s,true),false,true),{class:"sec"}),h("span",{class:"relogio"},relogio()),
         bt(s.desfazer?"Aguardando confirmação…":"Desfazer",()=>{if(!antes)return aviso("Nada para desfazer.");s.desfazer=true;salvar();render()},{class:"sec"}),
         h("select",{style:"width:auto",onchange:e=>{const u=e.target.value;if(u&&confirm(s.j[u].nome+" vai desistir? As propriedades voltam para o banco."))sairDaPartida(u);else e.target.value=""}},h("option",{value:""},"Alguém desistiu?"),s.ordem.filter(u=>!s.j[u].fora).map(u=>h("option",{value:u},s.j[u].nome)))),meio,lista));
   }
@@ -186,7 +190,8 @@ export async function tablet(raiz,fb){
     const liga=(k,t)=>h("label",{},h("input",{type:"checkbox",checked:p[k],onchange:e=>muda(k,e.target.checked)}),t);
     const campos=[["inicial","Dinheiro inicial"],["salario","Salário ao passar pelo Início"],["fianca","Fiança da Cadeia"]].map(([k,t])=>{const e=h("input",{type:"number",min:0,step:1000,inputmode:"numeric",value:regras[k]*1000});return {k,e,el:h("label",{},t+" (R$)",e)}});
     const propSel=h("select",{},[[1,"1"],[2,"2"],[3,"3"],[5,"5"],[99,"Sem limite"]].map(([v,t])=>h("option",{value:v},t)));propSel.value=regras.propostas??3;
-    const salvarRegras=async()=>{const novo={propostas:+propSel.value};
+    const falSel=h("select",{},[[1,"1 (acaba na primeira)"],[2,"2"],[3,"3"],[99,"Até sobrar um jogador"]].map(([v,t])=>h("option",{value:v},t)));falSel.value=regras.falencias??1;
+    const salvarRegras=async()=>{const novo={propostas:+propSel.value,falencias:+falSel.value};
       for(const {k,e} of campos){const v=+e.value;if(e.value===""||v<0||v%1000)return aviso("Use valores de mil em mil. Ex.: 1500000");novo[k]=v/1000}
       if(!novo.inicial)return aviso("O dinheiro inicial precisa ser maior que zero.");
       try{await fb.set("banco/config",novo);regras=novo;aviso("Ajustes salvos. Valem a partir da próxima partida.")}catch(e){aviso(e.message)}};
@@ -201,7 +206,7 @@ export async function tablet(raiz,fb){
         bt("Salvar",()=>{if(!tx.value.trim())return aviso("Escreva o texto.");fb.set("cartas/"+id,{tipo:ti.value,efeito:ef.value,valor:Math.max(0,Math.round((+va.value||0)/1000)*1000),texto:tx.value.trim(),ativa:on.checked}).then(()=>aviso("Carta salva."))}),
         bt("Apagar",()=>confirm("Apagar esta carta?")&&fb.del("cartas/"+id).then(render),{class:"sec"}))};
     return h("div",{class:"cel"},voltar(),
-      h("div",{class:"box"},h("h2",{},"Ajustes da partida"),campos.map(x=>x.el),h("label",{},"Propostas por vez",propSel),bt("Salvar ajustes",salvarRegras),h("p",{},"Valem a partir da próxima partida.")),
+      h("div",{class:"box"},h("h2",{},"Ajustes da partida"),campos.map(x=>x.el),h("label",{},"Propostas por vez",propSel),h("label",{},"Falências para acabar o jogo",falSel),bt("Salvar ajustes",salvarRegras),h("p",{},"Valem a partir da próxima partida.")),
       h("div",{class:"box"},h("h2",{},"Aparência"),"Tema",sel("tema",[["claro","Claro"],["escuro","Escuro"],["sistema","Do sistema"]]),"Tamanho da letra",sel("letra",[[14,"Pequena"],[16,"Média"],[19,"Grande"],[22,"Enorme"]]),liga("som","Som"),liga("acesa","Manter a tela acesa"),liga("zoom","Aproximar o tabuleiro na vez do jogador"),"Tempo do tabuleiro inteiro entre as vezes",sel("pausa",[[3,"3 segundos"],[6,"6 segundos"],[10,"10 segundos"],[15,"15 segundos"]]),"Velocidade dos bots (tempo entre jogadas)",sel("bot",[[2,"Rápido (2 s)"],[3.5,"Normal (3,5 s)"],[5,"Devagar (5 s)"]])),
       h("div",{class:"box"},h("h2",{},"Vitórias e estatísticas"),h("p",{},"Zera partidas, vitórias e recordes de todos os jogadores."),bt("Zerar estatísticas",async()=>{if(!confirm("Zerar as estatísticas de todos os jogadores?"))return;await fb.update(Object.fromEntries(Object.keys(players).map(u=>["players/"+u+"/stats",null])));aviso("Estatísticas zeradas.")},{class:"sec"})),h("div",{class:"box"},h("h2",{},"Backup"),bt("Exportar",exportar),h("label",{},"Importar",h("input",{type:"file",accept:".json",onchange:importar}))),
       h("div",{class:"box"},h("h2",{},`Cartas (${Object.keys(cartas).length})`),bt("+ Nova carta",()=>fb.push("cartas",{tipo:"sorte",efeito:"receber",valor:50000,texto:"Nova carta",ativa:true}).then(render)),Object.entries(cartas).map(([i,c])=>editor(i,c))));
@@ -233,12 +238,15 @@ export async function tablet(raiz,fb){
     else limparTela();
     if(tela==="mesa"&&s)botPensa();
   }
+  const minutos=ms=>{const m=Math.max(0,Math.round(ms/60000));return m<60?m+" min":Math.floor(m/60)+" h "+String(m%60).padStart(2,"0")+" min"};
+  const relogio=()=>s?"Rodada "+(s.rodada||1)+" · "+minutos(Date.now()-(s.t0||Date.now())-(s.pausaTotal||0)-(s.pausada?Date.now()-(s.pausaDesde||Date.now()):0)):"";
+  setInterval(()=>{const e=document.querySelector(".relogio");if(e&&s&&!s.fim)e.textContent=relogio()},20000);
   // robôs: uma ação por vez, com pausa para dar para acompanhar
   function botPensa(){
-    if(botTimer||!s||s.fim||!online||botErros>2||!B.proxima(s,cartas))return;
+    if(botTimer||!s||s.fim||s.pausada||!online||botErros>2||!B.proxima(s,cartas))return;
     botTimer=setTimeout(()=>{
       botTimer=null;
-      if(!s||s.fim)return;
+      if(!s||s.fim||s.pausada)return;
       const b=B.proxima(s,cartas);
       if(!b)return;
       if(b.nop)return botPensa();

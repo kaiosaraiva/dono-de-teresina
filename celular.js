@@ -47,7 +47,7 @@ export function celular(raiz,fb,uid){
         c.fase==="rolar"?jogada("rolar","🎲 Jogar os dados",!!pub.devendo):c.fase==="carta"?h("p",{},"🃏 Toque na tela para virar a carta."):c.fase==="agir"?(pub.extra?jogada("rolar","🎲 Dupla! Jogar os dados",!!pub.devendo):jogada("encerrar","Encerrar a vez",!!pub.devendo)):null,
         pub.devendo?h("small",{},"Aguardando pagamento."):null));
     }
-    if(pub.fim)el.append(h("div",{class:"box"},h("h2",{},"Fim de jogo"),(pub.conqNovas||[]).map(x=>h("p",{class:"conqnovas"},"🏅 "+x.nome+" desbloqueou: "+x.c.join(", "))),pub.fim.map((r,i)=>h("p",{},r.fora?`${r.nome}: saiu da partida`:`${["🥇","🥈","🥉"][i]||i+1+"º"} ${r.nome}: ${fmt(r.total)} (saldo ${fmt(r.saldo)} + bens ${fmt(r.bens)})`))));
+    if(pub.fim)el.append(h("div",{class:"box"},h("h2",{},"Fim de jogo"),h("p",{class:"centro"},"⏱️ "+Math.max(0,Math.round((pub.durMs||0)/60000))+" min · "+(pub.rodada||1)+" rodadas"),pub.fim.filter(r=>r.bot).map(r=>h("small",{class:"botfim"},"🤖 "+r.nome.replace(" 🤖","")+": "+r.props+" propriedades · maior aluguel "+fmt(r.maxAl))),(pub.conqNovas||[]).map(x=>h("p",{class:"conqnovas"},"🏅 "+x.nome+" desbloqueou: "+x.c.join(", "))),pub.fim.map((r,i)=>h("p",{},r.fora?`${r.nome}: saiu da partida`:`${["🥇","🥈","🥉"][i]||i+1+"º"} ${r.nome}: ${fmt(r.total)} (saldo ${fmt(r.saldo)} + bens ${fmt(r.bens)})`))));
     if(pub.desfazer&&!vez)el.append(h("div",{class:"box"},h("p",{},"Desfazer a última jogada no tablet?"),bt("Confirmar",{tipo:"confirma"})));
     if(div&&!tinhaDiv)aba="pix"; // dívida nova: leva direto para a aba Pix
     tinhaDiv=!!div;
@@ -116,7 +116,7 @@ export function celular(raiz,fb,uid){
         if(!mil(valor))return errado();enviar({tipo:"transferir",para:para.value,v:mil(valor)})}},
         h("h3",{},"Fazer um Pix"),div?h("p",{class:"devo"},"Você deve "+fmt(div.v)+" · "+div.motivo+" → "+credor):null,"Para",para,valor,h("button",{class:"largo"},"Enviar Pix")));
     }else paginas.pix.append(soNaVez("Pix"));
-    if(vez&&outros.length){
+    if((vez||div)&&outros.length){
       const com=sel(),pago=num("Eu pago em R$"),peco=num("Eu peço em R$"),hc=h("input",{type:"checkbox"});
       const marcar=ids=>ids.map(i=>({i,c:h("input",{type:"checkbox"})}));
       const dou=marcar(Object.keys(props)),quero=marcar(CASAS.map((k,i)=>i).filter(i=>(CASAS[i].t==="rua"||CASAS[i].t==="emp")&&!props[i]).map(String));
@@ -128,6 +128,7 @@ export function celular(raiz,fb,uid){
       return h("div",{class:"box"},h("h3",{},"🤖 "+b.nome.replace(" 🤖",""),h("small",{class:"nivel"}," · "+({facil:"fácil",medio:"médio",dificil:"difícil"}[b.nivel]||"médio"))),ps.length?ps.map(([i,x])=>h("div",{},h("button",{class:"linha-bot",style:"--c:"+(CASAS[i].cor||"#27408b"),onclick:()=>{vendo=vendo===i?null:i;render()}},h("span",{},CASAS[i].n),h("small",{},(x.hip?"hipotecada":"")+(x.casas?(x.hip?" · ":"")+(x.casas>=5?"hotel":x.casas+(x.casas>1?" casas":" casa")):""))),vendo===i?h("div",{class:"slot"},cartao(i)):null)):h("p",{},"Ainda sem propriedades."))}));
     const abas=h("nav",{class:"abas"},[["inicio","🏠","Início"],["ativos","🃏","Ativos"],["pix","💸","Pix"],["negocios","🤝","Negócios"],["perfil","📊","Perfil"]].map(([k,ic,t])=>h("button",{class:(aba===k?"ativa":"")+(k==="pix"&&div?" pulsa":""),onclick:()=>{aba=k;document.activeElement.blur();pendente=false;render()}},h("span",{},ic),t)));
     el.append(paginas[aba],abas);
+    if(pub.pausada&&!pub.fim)el.append(h("div",{class:"pausatela"},h("h1",{},"⏸ Partida pausada"),h("p",{},"Aguarde o tablet continuar.")));
     const abertos=[...raiz.querySelectorAll("details[open]>summary")].map(x=>x.textContent);
     el.querySelectorAll("details").forEach(d=>d.open=abertos.includes(d.firstChild.textContent));
     raiz.replaceChildren(el);

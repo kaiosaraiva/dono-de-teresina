@@ -6,10 +6,10 @@ export const custoResgate=i=>Math.round(CASAS[i].hip*1.2);
 const grupo=i=>CASAS.map((c,j)=>[c,j]).filter(([c])=>c.cor===CASAS[i].cor).map(x=>x[1]);
 const exigir=(ok,msg)=>{if(!ok)throw new Error(msg)};
 
-export const PADRAO={inicial:INICIAL,salario:SALARIO,fianca:FIANCA,propostas:3};
+export const PADRAO={inicial:INICIAL,salario:SALARIO,fianca:FIANCA,propostas:3,falencias:1};
 export function nova(lista,regras={}){ // [{uid,nome,pino}]
   const r={...PADRAO,...regras};
-  const s={id:Date.now(),n:0,av:0,anuncio:null,regras:r,ordem:lista.map(j=>j.uid),vez:0,fase:"rolar",duplas:0,extra:false,dados:[0,0],msg:"Boa partida!",j:{},props:{},dividas:[],ofertas:{},monte:[],carta:null,fim:null};
+  const s={id:Date.now(),t0:Date.now(),rodada:1,pausaTotal:0,n:0,av:0,anuncio:null,regras:r,ordem:lista.map(j=>j.uid),vez:0,fase:"rolar",duplas:0,extra:false,dados:[0,0],msg:"Boa partida!",j:{},props:{},dividas:[],ofertas:{},monte:[],carta:null,fim:null};
   for(const j of lista)s.j[j.uid]={nome:j.nome,pino:j.pino,bot:!!j.bot,nivel:j.bot?(j.nivel||"medio"):undefined,saldo:r.inicial,pos:0,preso:false,tent:0,habeas:0,fora:false,hist:[]};
   return s;
 }
@@ -117,7 +117,8 @@ export function encerrar(s){
   s.carta=null;s.ofertas={};
   if(s.extra&&!s.j[atual(s)].preso){s.extra=false;s.fase="rolar";return s}
   s.duplas=0;s.extra=false;s.fase="rolar";
-  do s.vez=(s.vez+1)%s.ordem.length;while(s.j[s.ordem[s.vez]].fora);
+  const antes=s.vez;do s.vez=(s.vez+1)%s.ordem.length;while(s.j[s.ordem[s.vez]].fora);
+  if(s.vez<=antes)s.rodada=(s.rodada||1)+1;
   s.msg="Vez de "+s.j[atual(s)].nome+".";s.j[atual(s)].prop=0;
   return s;
 }
@@ -137,27 +138,40 @@ export function anotar(s){
     p.nProps=Math.max(p.nProps||0,mine.length);
     p.nEmp=Math.max(p.nEmp||0,mine.filter(([i])=>CASAS[i].t==="emp").length)}
 }
-function terminar(s,falido){
-  s.fim=s.ordem.filter(u=>!s.j[u].fora&&u!==falido).map(u=>({uid:u,nome:s.j[u].nome,saldo:s.j[u].saldo,bens:patrimonio(s,u),total:s.j[u].saldo+patrimonio(s,u)})).sort((a,b)=>b.total-a.total);
-  s.fim.push(...s.ordem.filter(u=>s.j[u].fora||u===falido).map(u=>({uid:u,nome:s.j[u].nome,saldo:0,bens:0,total:0,fora:true})));
-  s.msg="Fim de jogo! "+(s.fim[0]?s.fim[0].nome+" venceu.":"");s.dividas=[];s.ofertas={};
+function terminar(s){
+  const extra=u=>({bot:!!s.j[u].bot,nivel:s.j[u].nivel,props:Object.values(s.props).filter(x=>x.dono===u).length,maxAl:s.j[u].maxAl||0});
+  s.fim=s.ordem.filter(u=>!s.j[u].fora).map(u=>({uid:u,nome:s.j[u].nome,saldo:s.j[u].saldo,bens:patrimonio(s,u),total:s.j[u].saldo+patrimonio(s,u),...extra(u)})).sort((a,b)=>b.total-a.total);
+  s.fim.push(...s.ordem.filter(u=>s.j[u].fora).map(u=>({uid:u,nome:s.j[u].nome,saldo:0,bens:0,total:0,fora:true,...extra(u)})));
+  s.durMs=Date.now()-(s.t0||Date.now())-(s.pausaTotal||0)-(s.pausada?Date.now()-(s.pausaDesde||Date.now()):0);s.pausada=false;
+  s.msg="Fim de jogo! "+(s.fim[0]&&!s.fim[0].fora?s.fim[0].nome+" venceu.":"");s.dividas=[];s.ofertas={};
 }
-export function desistir(s,uid){
-  const p=s.j[uid];if(!p||p.fora||s.fim)return s;
-  const eraVez=atual(s)===uid;
-  p.fora=true;
+// jogador sai da partida (falência ou desistência): propriedades voltam ao banco; o jogo acaba no limite de falências ou quando sobra um só
+function sair(s,uid,motivo){
+  const p=s.j[uid],eraVez=atual(s)===uid;
+  p.fora=true;s.falidos=(s.falidos||0)+1;
   for(const i in s.props)if(s.props[i].dono===uid)delete s.props[i];
   s.dividas=s.dividas.filter(d=>d.de!==uid).map(d=>d.para===uid?{...d,para:""}:d);
   s.ofertas={};
-  if(s.ordem.filter(u=>!s.j[u].fora).length<2){terminar(s);return s}
-  if(eraVez){s.fase="agir";s.extra=false;s.duplas=0;s.carta=null;do s.vez=(s.vez+1)%s.ordem.length;while(s.j[s.ordem[s.vez]].fora);s.fase="rolar";s.j[atual(s)].prop=0}
-  s.msg=p.nome+" saiu da partida.";
+  const lim=s.regras?.falencias??1;
+  if(s.ordem.filter(u=>!s.j[u].fora).length<2||s.falidos>=lim){terminar(s);return s}
+  if(eraVez){s.fase="agir";s.extra=false;s.duplas=0;s.carta=null;const antes=s.vez;do s.vez=(s.vez+1)%s.ordem.length;while(s.j[s.ordem[s.vez]].fora);if(s.vez<=antes)s.rodada=(s.rodada||1)+1;s.fase="rolar";s.j[atual(s)].prop=0}
+  s.msg=p.nome+(motivo==="falencia"?" faliu e saiu da partida.":" saiu da partida.");anunciar(s,(motivo==="falencia"?"💥 ":"🚪 ")+s.msg);
   return s;
+}
+export function pausar(s,on){
+  if(s.fim)return s;
+  if(on&&!s.pausada){s.pausada=true;s.pausaDesde=Date.now()}
+  else if(!on&&s.pausada){s.pausaTotal=(s.pausaTotal||0)+Date.now()-(s.pausaDesde||Date.now());s.pausada=false;delete s.pausaDesde}
+  return s;
+}
+export function desistir(s,uid){
+  const p=s.j[uid];if(!p||p.fora||s.fim)return s;
+  return sair(s,uid,"desistencia");
 }
 // pedido vindo de um jogador (celular ou botão no tablet)
 export function pedido(s,uid,q,cartas){
   const p=s.j[uid];s.av++;
-  exigir(p&&!p.fora&&!s.fim,"Você não está na partida.");
+  exigir(p&&!p.fora&&!s.fim,"Você não está na partida.");exigir(!s.pausada,"A partida está pausada.");
   const vez=atual(s)===uid,devendo=s.dividas.some(d=>d.de===uid);
   const minha=i=>{exigir(s.props[i]?.dono===uid,"Essa propriedade não é sua.");return s.props[i]};
   const semCasas=i=>exigir(CASAS[i].t!=="rua"||grupo(i).every(j=>!(s.props[j]?.casas)),"Venda antes as casas desse grupo.");
@@ -181,7 +195,7 @@ export function pedido(s,uid,q,cartas){
     case"falir":{
       const d=s.dividas.find(x=>x.de===uid);exigir(d,"Você não tem dívida.");
       if(d.para)mover(s,d.para,p.saldo,"Falência de "+p.nome);
-      p.saldo=0;terminar(s,uid);s.j[uid].fora=true;break}
+      p.saldo=0;sair(s,uid,"falencia");break}
     case"fianca":{
       const v=s.regras?.fianca??FIANCA;
       exigir(vez&&p.preso&&s.fase==="rolar","Não dá para pagar a fiança agora.");exigir(p.saldo>=v,"Saldo insuficiente para a fiança.");
@@ -212,8 +226,9 @@ export function pedido(s,uid,q,cartas){
       exigir(vez,"Só na sua vez.");exigir(o&&!o.fora&&q.para!==uid&&v>0&&v<=p.saldo,"Confira o valor e o jogador.");
       mover(s,uid,-v,"Pix para "+o.nome);mover(s,q.para,v,"Pix de "+p.nome);anunciar(s,"💸 "+p.nome+" fez um Pix de "+fmt(v)+" para "+o.nome);break}
     case"propor":{
-      const o=s.j[q.para];exigir(vez,"Só na sua vez.");exigir(o&&!o.fora&&q.para!==uid,"Escolha o outro jogador.");
-      const lim=s.regras?.propostas??3;exigir(lim>=99||(p.prop||0)<lim,"Suas propostas desta vez acabaram ("+lim+").");p.prop=(p.prop||0)+1;
+      const o=s.j[q.para],emerg=s.dividas.some(d=>d.de===uid); // devendo, pode propor mesmo fora da vez e sem contar no limite
+      exigir(vez||emerg,"Só na sua vez.");exigir(o&&!o.fora&&q.para!==uid,"Escolha o outro jogador.");
+      const lim=s.regras?.propostas??3;exigir(emerg||lim>=99||(p.prop||0)<lim,"Suas propostas desta vez acabaram ("+lim+").");if(!emerg)p.prop=(p.prop||0)+1;
       s.ofertas={[q.para]:{de:uid,dou:q.dou||[],quero:q.quero||[],pago:Math.max(0,Math.floor(Number(q.pago)||0)),peco:Math.max(0,Math.floor(Number(q.peco)||0)),hc:q.hc?1:0}};
       s.msg=p.nome+" fez uma proposta a "+o.nome+".";break}
     case"responder":{
@@ -227,6 +242,7 @@ export function pedido(s,uid,q,cartas){
       if(f.pago){mover(s,f.de,-f.pago,"Negócio com "+p.nome);mover(s,uid,f.pago,"Negócio com "+a.nome)}
       if(f.peco){mover(s,uid,-f.peco,"Negócio com "+a.nome);mover(s,f.de,f.peco,"Negócio com "+p.nome)}
       a.habeas-=f.hc;p.habeas+=f.hc;a.neg=(a.neg||0)+1;p.neg=(p.neg||0)+1;s.msg="Negócio fechado!";anunciar(s,"🤝 Negócio fechado entre "+a.nome+" e "+p.nome);break}
+    case"cancelar":for(const k of Object.keys(s.ofertas))if(s.ofertas[k].de===uid)delete s.ofertas[k];break;
     case"contrapropor":{ // fecha a proposta recebida e devolve outra ao autor dela
       const f=s.ofertas[uid];exigir(f,"Não há proposta.");exigir(!f.contra,"Não dá para contrapropor uma contraproposta: aceite ou recuse.");const o=s.j[f.de];exigir(o&&!o.fora,"O autor da proposta saiu.");
       s.rn=(s.rn||0)+1;s.resultado={n:s.rn,de:f.de,nome:p.nome,ok:false,contra:true};

@@ -58,8 +58,25 @@ function contra(s,u,f,cartas,rnd){
   return tentar(s,u,q,cartas)?q:null;
 }
 
-function dinheiro(s,u,d,cartas){
+function dinheiro(s,u,d,cartas,agora){
   if(tentar(s,u,{tipo:"pagar"},cartas))return {f:x=>M.pedido(x,u,{tipo:"pagar"})};
+  const p=s.j[u],mine=minhas(s,u);
+  const casasV=mine.reduce((t,i)=>t+(s.props[i].casas||0)*(CASAS[i].casa||0)/2,0),hipV=l=>l.reduce((t,i)=>t+(s.props[i].hip?0:CASAS[i].hip),0);
+  if(p.saldo+casasV+hipV(mine)<d.v){
+    // a conta não fecha nem hipotecando tudo: tenta vender propriedades a outro jogador (~80% do preço) antes de falir
+    const em=s.em&&s.em.u===u&&s.em.v===d.v?s.em:{u,v:d.v,tent:[],t:0};
+    const pend=Object.values(s.ofertas).some(o=>o.de===u);
+    if(pend)return agora-em.t<180000?{nop:true}:{f:x=>M.pedido(x,u,{tipo:"cancelar"})};
+    const livres=mine.filter(i=>!s.props[i].hip&&grupo(i).every(k=>!(s.props[k]?.casas>0))).sort((a,b)=>preco(b)-preco(a));
+    let pac=[],peco=0,cobre=false;
+    for(const i of livres){pac.push(i);peco=Math.round(pac.reduce((t,k)=>t+.8*preco(k),0)/5)*5;
+      if(p.saldo+peco+casasV+hipV(mine.filter(k=>!pac.includes(k)))>=d.v){cobre=true;break}}
+    if(cobre){
+      const comprador=s.ordem.filter(h=>h!==u&&!s.j[h].fora&&!em.tent.includes(h)&&s.j[h].saldo>=peco).sort((a,b)=>s.j[b].saldo-s.j[a].saldo)[0];
+      const q={tipo:"propor",para:comprador,dou:pac,quero:[],pago:0,peco,hc:false};
+      if(comprador&&tentar(s,u,q,cartas))return {f:x=>{M.pedido(x,u,q);x.em={u,v:d.v,tent:[...em.tent,comprador],t:Date.now()}}};
+    }
+  }
   if(nv(s,u).solta){
     const solta=i=>!grupo(i).length||!grupo(i).every(k=>dono(s,k)===u);
     for(const i of minhas(s,u))if(!s.props[i].hip&&solta(i)&&tentar(s,u,{tipo:"hipotecar",i},cartas))return {f:x=>M.pedido(x,u,{tipo:"hipotecar",i})};
@@ -71,9 +88,8 @@ function dinheiro(s,u,d,cartas){
 }
 let decidido={n:-1,vai:false};
 export function proxima(s,cartas,agora=Date.now(),rnd=Math.random){
-  if(!s||s.fim)return null;
+  if(!s||s.fim||s.pausada)return null;
   const bots=s.ordem.filter(u=>s.j[u].bot&&!s.j[u].fora);
-  for(const u of bots){const d=s.dividas.find(x=>x.de===u);if(d)return dinheiro(s,u,d,cartas)}
   for(const u of bots){
     const f=s.ofertas[u];
     if(f){
@@ -81,6 +97,7 @@ export function proxima(s,cartas,agora=Date.now(),rnd=Math.random){
       const q=ok?null:contra(s,u,f,cartas,rnd);
       return {f:x=>M.pedido(x,u,q||{tipo:"responder",aceito:ok})}}
   }
+  for(const u of bots){const d=s.dividas.find(x=>x.de===u);if(d)return dinheiro(s,u,d,cartas,agora)}
   const u=M.atual(s);
   if(!s.j[u].bot||s.dividas.length)return null;
   const p=s.j[u],N=nv(s,u),res=reserva(s,u);
@@ -101,7 +118,7 @@ export function proxima(s,cartas,agora=Date.now(),rnd=Math.random){
   for(const i of minhas(s,u))if(s.props[i].hip&&p.saldo>M.custoResgate(i)+res&&tentar(s,u,{tipo:"resgatar",i},cartas))return {f:x=>M.pedido(x,u,{tipo:"resgatar",i})};
   // proposta rara: só para completar um grupo dele, pagando mais do que vale
   if(s.bp?.n===s.n){
-    if(Object.keys(s.ofertas).length&&agora-s.bp.t<60000&&agora-(s.bp.t0||s.bp.t)<300000)return {nop:true}; // espera 60 s (renovados enquanto o outro monta a contraproposta), no máximo 5 min
+    if(Object.keys(s.ofertas).length&&agora-s.bp.t<180000&&agora-(s.bp.t0||s.bp.t)<600000)return {nop:true}; // espera 3 min (renovados enquanto o outro monta a contraproposta), no máximo 10 min
   }else{
     if(decidido.n!==s.n)decidido={n:s.n,vai:rnd()<N.pProp*(p.saldo<(s.regras?.inicial??1500)*.15?1.6:1)};
     if(decidido.vai){

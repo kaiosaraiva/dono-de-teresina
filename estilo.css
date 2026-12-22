@@ -145,3 +145,8 @@ input.errado{outline:3px solid #dc2626;background:#fee2e2;color:#7f1d1d}
 .conq .data{opacity:.6;font-size:.72rem}
 .conqnovas p{color:#facc15;font-weight:700;text-align:center;margin:.3rem 0}
 .nivel{font-weight:400;opacity:.7}
+/* 2.1 */
+.pausatela{position:fixed;inset:0;z-index:50;background:#050a1ce6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;text-align:center;padding:2rem}
+.pausatela h1{font-size:2.2rem}
+.relogio{font-size:.85rem;opacity:.85;white-space:nowrap}
+.botfim{display:block;text-align:center;opacity:.85}
