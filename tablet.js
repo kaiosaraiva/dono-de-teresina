@@ -213,8 +213,16 @@ export async function tablet(raiz,fb){
   }
 
   // aproxima o tabuleiro na casa de quem está na vez
+  // medidas da janela do tabuleiro (L = lado do tabuleiro, W = largura da janela), iguais às do CSS
+  function medidas(){
+    const vw=innerWidth,vh=innerHeight;
+    if(vh>vw){const L=vw-12;return {L,W:L}}
+    const L=vh-12,pw=Math.min(440,Math.max(280,(vw-22-L)*.55));
+    return {L,W:vw-22-pw};
+  }
+  function inteiro(){const {L,W}=medidas();return `translate(${(W-L)/2/L*100}%,0%) scale(1)`}
   function alvoZoom(){
-    if(!prefs().zoom||!s||s.fim)return "translate(0%,0%) scale(1)";
+    if(!prefs().zoom||!s||s.fim)return inteiro();
     const uid=M.atual(s);
     if(uid!==vezZoom){ // mudou a vez: mostra o tabuleiro inteiro um instante
       const pausa=(+prefs().pausa||6)*1000;
@@ -222,16 +230,19 @@ export async function tablet(raiz,fb){
       clearTimeout(esperaZoom);esperaZoom=setTimeout(()=>tela==="mesa"&&aproximar(),pausa+100);
     }
     if(s.n!==nVez)liberaZoom=0; // já jogou os dados: aproxima logo
-    if(Date.now()<liberaZoom)return "translate(0%,0%) scale(1)";
+    if(Date.now()<liberaZoom)return inteiro();
     const i=visto[uid]??s.j[uid].pos,[l,col]=i<=10?[11-i,1]:i<=20?[1,i-9]:i<=30?[i-19,11]:[11,41-i];
-    const meio=k=>(k===1?.75:k===11?11.25:k)/12,z=2.4,move=c=>Math.min(0,Math.max(1-z,.5-c*z))*100;
-    return `translate(${move(meio(col))}%,${move(meio(l))}%) scale(${z})`;
+    const meio=k=>(k===1?.75:k===11?11.25:k)/12,z=2.4,{L,W}=medidas();
+    // a escala é a mesma de sempre; a janela mais larga só mostra mais casas em volta do pino
+    const mx=c=>{const f=W/L;return Math.min(0,Math.max(f-z,f/2-c*z))*100},my=c=>Math.min(0,Math.max(1-z,.5-c*z))*100;
+    return `translate(${mx(meio(col))}%,${my(meio(l))}%) scale(${z})`;
   }
   function aproximar(){
     const mesaEl=raiz.querySelector(".mesa");if(!mesaEl)return;
     const novo=alvoZoom();if(novo===zoomAtual)return;
     mesaEl.getBoundingClientRect();mesaEl.style.transform=zoomAtual=novo;
   }
+  addEventListener("resize",()=>{if(tela==='mesa')aproximar()});
   function render(){
     raiz.replaceChildren(({inicio,mesa:()=>s?mesa():inicio(),nova:novaPartida,jogadores,config})[tela]());
     if(tela==="mesa"&&s){aproximar();cartaNaTela(s.carta,()=>jogar(()=>M.pedido(s,M.atual(s),{tipo:"virar"})),!!s.j[s.carta?.por]?.bot);!s.ordem.some(u=>s.j[u].preso&&s.j[u].via!=null&&s.j[u].pos===10&&visto[u]!==10)&&anunciarNaTela(s.anuncio)}
