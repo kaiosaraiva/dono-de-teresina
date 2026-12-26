@@ -26,7 +26,7 @@ export async function tablet(raiz,fb){
         const p=s.j[u];if(p.bot)continue;
         up["carteiras/"+u]={saldo:p.saldo,hist:p.hist,habeas:p.habeas,preso:p.preso,fianca:s.regras?.fianca??M.FIANCA,prop:p.prop||0,propMax:s.regras?.propostas??3,pos:p.pos,fase:s.fase,
           props:Object.fromEntries(Object.entries(s.props).filter(([,x])=>x.dono===u)),
-          dividas:s.dividas.filter(d=>d.de===u),oferta:s.ofertas[u]||null};
+          dividas:s.dividas.filter(d=>d.de===u),oferta:s.ofertas[u]||null,enviada:(e=>e?{para:e[0],...e[1]}:null)(Object.entries(s.ofertas).find(([,o])=>o.de===u))};
       }
     }else{up.publico=null;up.carteiras=null}
     await fb.update(JSON.parse(JSON.stringify(up)));
