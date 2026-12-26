@@ -54,7 +54,7 @@ export function celular(raiz,fb,uid){
     const credor=div?(div.para?(pub.jogadores[div.para]?.nome||""):"o Banco"):"";
     if(div)el.append(h("div",{class:"box divida"},h("h3",{},"💸 Você deve "+fmt(div.v)),h("p",{},div.motivo+" → "+credor),h("p",{},"Faça o Pix na aba Pix: escolha para quem e digite o valor certo."),
       c.saldo<div.v&&h("p",{},"Saldo insuficiente: venda casas, hipoteque ou negocie. Se não der:"),
-      c.saldo<div.v&&h("button",{class:"sec",onclick:()=>confirm("Declarar falência? O jogo termina.")&&enviar({tipo:"falir"})},"Declarar falência")));
+      c.saldo<div.v&&h("button",{class:"sec",onclick:()=>confirm(div.para?"Declarar falência? Você sai da partida e entrega todo o seu dinheiro e suas propriedades a quem você deve.":"Declarar falência? Você sai da partida e suas propriedades voltam para o banco.")&&enviar({tipo:"falir"})},"Declarar falência")));
     if(vez&&c.fase==="comprar")el.append(h("div",{class:"box"},h("h3",{},nomeRua(c.pos)+" está à venda"),h("div",{class:"slot"},cartao(c.pos)),bt("Comprar por "+fmt(CASAS[c.pos].preco),{tipo:"comprar"},{disabled:c.saldo<CASAS[c.pos].preco}),bt("Não comprar",{tipo:"passar"},{class:"sec"})));
     if(vez&&c.preso&&c.habeas&&c.fase==="rolar")el.append(bt("Usar Habeas Corpus",{tipo:"habeas"}));
     if(vez&&c.preso&&c.fase==="rolar"&&c.saldo>=(c.fianca??50))el.append(bt("Pagar a fiança agora ("+fmt((c.fianca??50))+")",{tipo:"fianca"}));

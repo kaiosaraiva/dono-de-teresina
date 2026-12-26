@@ -146,7 +146,7 @@ function terminar(s){
   s.msg="Fim de jogo! "+(s.fim[0]&&!s.fim[0].fora?s.fim[0].nome+" venceu.":"");s.dividas=[];s.ofertas={};
 }
 // jogador sai da partida (falência ou desistência): propriedades voltam ao banco; o jogo acaba no limite de falências ou quando sobra um só
-function sair(s,uid,motivo){
+function sair(s,uid,motivo,credor){
   const p=s.j[uid],eraVez=atual(s)===uid;
   p.fora=true;s.falidos=(s.falidos||0)+1;
   for(const i in s.props)if(s.props[i].dono===uid)delete s.props[i];
@@ -155,7 +155,7 @@ function sair(s,uid,motivo){
   const lim=s.regras?.falencias??1;
   if(s.ordem.filter(u=>!s.j[u].fora).length<2||s.falidos>=lim){terminar(s);return s}
   if(eraVez){s.fase="agir";s.extra=false;s.duplas=0;s.carta=null;const antes=s.vez;do s.vez=(s.vez+1)%s.ordem.length;while(s.j[s.ordem[s.vez]].fora);if(s.vez<=antes)s.rodada=(s.rodada||1)+1;s.fase="rolar";s.j[atual(s)].prop=0}
-  s.msg=p.nome+(motivo==="falencia"?" faliu e saiu da partida.":" saiu da partida.");anunciar(s,(motivo==="falencia"?"💥 ":"🚪 ")+s.msg);
+  s.msg=p.nome+(motivo==="falencia"?(credor?" faliu e entregou tudo a "+s.j[credor].nome+".":" faliu e saiu da partida."):" saiu da partida.");anunciar(s,(motivo==="falencia"?"💥 ":"🚪 ")+s.msg);
   return s;
 }
 export function pausar(s,on){
@@ -194,8 +194,19 @@ export function pedido(s,uid,q,cartas){
       s.dividas.splice(k,1);cobrar(s,uid,d.para,d.v,d.motivo);break}
     case"falir":{
       const d=s.dividas.find(x=>x.de===uid);exigir(d,"Você não tem dívida.");
-      if(d.para)mover(s,d.para,p.saldo,"Falência de "+p.nome);
-      p.saldo=0;sair(s,uid,"falencia");break}
+      // regra oficial: o credor fica com todo o dinheiro e as propriedades do falido
+      const cr=d.para&&s.j[d.para]&&!s.j[d.para].fora?d.para:"";
+      if(cr){
+        for(const i in s.props){const pr=s.props[i];if(pr.dono!==uid)continue;
+          if(pr.casas>0){p.saldo+=(pr.casas*CASAS[i].casa)/2;pr.casas=0} // construções restantes vão ao banco pela metade do preço
+        }
+        mover(s,cr,p.saldo,"Falência de "+p.nome);p.saldo=0;
+        for(const i in s.props){const pr=s.props[i];if(pr.dono!==uid)continue;
+          if(pr.hip)mover(s,cr,CASAS[i].hip,"Título hipotecado de "+p.nome+": "+CASAS[i].n); // o banco recolhe o título e paga o valor da hipoteca ao credor
+          else s.props[i]={dono:cr,casas:0,hip:false};
+        }
+      }
+      p.saldo=0;sair(s,uid,"falencia",cr);break}
     case"fianca":{
       const v=s.regras?.fianca??FIANCA;
       exigir(vez&&p.preso&&s.fase==="rolar","Não dá para pagar a fiança agora.");exigir(p.saldo>=v,"Saldo insuficiente para a fiança.");
